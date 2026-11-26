@@ -205,9 +205,6 @@ import org.slf4j.LoggerFactory;
 })
 public class OpenSearchIO {
 
-  private static final List<Integer> VALID_CLUSTER_VERSIONS = Arrays.asList(5, 6, 7, 8, 9);
-  private static final Set<Integer> DEPRECATED_CLUSTER_VERSIONS =
-      new HashSet<>(Arrays.asList(5, 6));
   private static final List<String> VERSION_TYPES =
       Arrays.asList("internal", "external", "external_gt", "external_gte");
   private static final String VERSION_CONFLICT_ERROR = "version_conflict_engine_exception";
@@ -931,33 +928,23 @@ public class OpenSearchIO {
       builder.addIfNotNull(DisplayData.item("usePointInTimeSearch", getUsePITSearch()));
       getConnectionConfiguration().populateDisplayData(builder);
     }
-
-    void validatePITConfiguration(int backendVersion) {
-      checkArgument(
-          getUsePITSearch() && backendVersion >= 8,
-          "Point in time searches are supported for clusters with version 8 and higher.");
-    }
   }
 
   /** A {@link BoundedSource} reading from OpenSearch. */
   @VisibleForTesting
   public static class BoundedOpenSearchSource extends BoundedSource<String> {
 
-    private int backendVersion;
-
     private final Read spec;
     private final @Nullable Integer numSlices;
     private final @Nullable Integer sliceId;
     private @Nullable Long estimatedByteSize;
 
-    // constructor used in split() when we know the backend version
+    // constructor used in split() when we know the estimated size
     private BoundedOpenSearchSource(
         Read spec,
         @Nullable Integer numSlices,
         @Nullable Integer sliceId,
-        @Nullable Long estimatedByteSize,
-        int backendVersion) {
-      this.backendVersion = backendVersion;
+        @Nullable Long estimatedByteSize) {
       this.spec = spec;
       this.numSlices = numSlices;
       this.estimatedByteSize = estimatedByteSize;
@@ -974,8 +961,6 @@ public class OpenSearchIO {
     @Override
     public List<? extends BoundedSource<String>> split(
         long desiredBundleSizeBytes, PipelineOptions options) throws Exception {
-      ConnectionConfiguration connectionConfiguration = spec.getConnectionConfiguration();
-      this.backendVersion = getBackendVersion(connectionConfiguration);
       List<BoundedOpenSearchSource> sources = new ArrayList<>();
       long indexSize = getEstimatedSizeBytes(options);
       float nbBundlesFloat = (float) indexSize / desiredBundleSizeBytes;
@@ -991,9 +976,7 @@ public class OpenSearchIO {
       // to have bundles closer to desiredBundleSizeBytes
       for (int i = 0; i < nbBundles; i++) {
         long estimatedByteSizeForBundle = getEstimatedSizeBytes(options) / nbBundles;
-        sources.add(
-            new BoundedOpenSearchSource(
-                spec, nbBundles, i, estimatedByteSizeForBundle, backendVersion));
+        sources.add(new BoundedOpenSearchSource(spec, nbBundles, i, estimatedByteSizeForBundle));
       }
       return sources;
     }
@@ -1049,14 +1032,8 @@ public class OpenSearchIO {
     @VisibleForTesting
     static long estimateIndexSize(ConnectionConfiguration connectionConfiguration)
         throws IOException {
-      // we use indices stats API to estimate size and list the shards
-      // (https://www.elastic.co/guide/en/elasticsearch/reference/7.17/indices-stats.html)
-      // as OpenSearch 2.x doesn't not support any way to do parallel read inside a shard
-      // the estimated size bytes is not really used in the split into bundles.
-      // However, we implement this method anyway as the runners can use it.
-      // NB: OpenSearch 5.x+ now provides the slice API.
-      // (https://www.elastic.co/guide/en/elasticsearch/reference/5.0/search-request-scroll.html
-      // #sliced-scroll)
+      // The indices stats API gives the size of the primary shards. split() divides it by the
+      // desired bundle size to decide how many slices to read in parallel.
       JsonNode statsJson = getStats(connectionConfiguration);
       JsonNode indexStats = statsJson.path("_all").path("primaries");
       JsonNode store = indexStats.path("store");
@@ -1075,7 +1052,6 @@ public class OpenSearchIO {
       if (!spec.getUsePITSearch()) {
         return new BoundedOpenSearchScrollReader(this);
       } else {
-        spec.validatePITConfiguration(backendVersion);
         return new BoundedOpenSearchPITReader(this);
       }
     }
@@ -1218,7 +1194,7 @@ public class OpenSearchIO {
     @Override
     protected Request createStartRequest() {
       String query = createBaseQuery();
-      if ((source.backendVersion >= 5) && source.numSlices != null && source.numSlices > 1) {
+      if (source.numSlices != null && source.numSlices > 1) {
         // if there is more than one slice, add the slice to the user query
         String sliceQuery =
             String.format("\"slice\": {\"id\": %s,\"max\": %s}", source.sliceId, source.numSlices);
@@ -1518,8 +1494,6 @@ public class OpenSearchIO {
       OBJECT_MAPPER.registerModule(module);
     }
 
-    abstract @Nullable ConnectionConfiguration getConnectionConfiguration();
-
     abstract Write.@Nullable FieldValueExtractFn getIdFn();
 
     abstract Write.@Nullable FieldValueExtractFn getIndexFn();
@@ -1538,14 +1512,10 @@ public class OpenSearchIO {
 
     abstract Write.@Nullable BooleanFieldValueExtractFn getIsDeleteFn();
 
-    abstract @Nullable Integer getBackendVersion();
-
     abstract Builder builder();
 
     @AutoValue.Builder
     abstract static class Builder {
-      abstract Builder setConnectionConfiguration(ConnectionConfiguration connectionConfiguration);
-
       abstract Builder setIdFn(Write.FieldValueExtractFn idFunction);
 
       abstract Builder setIndexFn(Write.FieldValueExtractFn indexFn);
@@ -1564,21 +1534,7 @@ public class OpenSearchIO {
 
       abstract Builder setUpsertScript(String source);
 
-      abstract Builder setBackendVersion(Integer assumedBackendVersion);
-
       abstract DocToBulk build();
-    }
-
-    /**
-     * Provide the OpenSearch connection configuration object. Only required if withBackendVersion
-     * was not used i.e. getBackendVersion() returns null.
-     *
-     * @param connectionConfiguration the OpenSearch {@link ConnectionConfiguration} object
-     * @return the {@link DocToBulk} with connection configuration set
-     */
-    public DocToBulk withConnectionConfiguration(ConnectionConfiguration connectionConfiguration) {
-      checkArgument(connectionConfiguration != null, "connectionConfiguration can not be null");
-      return builder().setConnectionConfiguration(connectionConfiguration).build();
     }
 
     /**
@@ -1663,9 +1619,6 @@ public class OpenSearchIO {
      * @return the {@link DocToBulk} with the scripted updates set
      */
     public DocToBulk withUpsertScript(String source) {
-      if (getBackendVersion() == null || getBackendVersion() == 2) {
-        LOG.warn("Painless scripts are not supported on OpenSearch clusters before version 5.0");
-      }
       return builder().setUsePartialUpdate(false).setUpsertScript(source).build();
     }
 
@@ -1715,36 +1668,10 @@ public class OpenSearchIO {
       return builder().setDocVersionType(docVersionType).build();
     }
 
-    /**
-     * Use to set explicitly which version of OpenSearch the destination cluster is running.
-     * Providing this hint means there is no need for setting {@link
-     * DocToBulk#withConnectionConfiguration}. This can also be very useful for testing purposes.
-     *
-     * <p>Note: if the value of {@code backendVersion} differs from the version the destination
-     * cluster is running, behavior is undefined and likely to yield errors.
-     *
-     * @param backendVersion the major version number of the version of OpenSearch being run in the
-     *     cluster where documents will be indexed.
-     * @return the {@link DocToBulk} with the OpenSearch major version number set
-     */
-    public DocToBulk withBackendVersion(int backendVersion) {
-      checkArgument(
-          VALID_CLUSTER_VERSIONS.contains(backendVersion),
-          "Backend version may only be one of " + "%s",
-          String.join(", ", VERSION_TYPES));
-      maybeLogVersionDeprecationWarning(backendVersion);
-      return builder().setBackendVersion(backendVersion).build();
-    }
-
     @Override
     public PCollection<Document> expand(PCollection<String> docs) {
-      ConnectionConfiguration connectionConfiguration = getConnectionConfiguration();
-      Integer backendVersion = getBackendVersion();
       Write.FieldValueExtractFn idFn = getIdFn();
       Write.BooleanFieldValueExtractFn isDeleteFn = getIsDeleteFn();
-      checkState(
-          (backendVersion != null || connectionConfiguration != null),
-          "withBackendVersion() or withConnectionConfiguration() is required");
       checkArgument(
           isDeleteFn == null || idFn != null,
           "Id needs to be specified by withIdFn for delete operation");
@@ -1758,7 +1685,6 @@ public class OpenSearchIO {
       final String id;
       final Integer retryOnConflict;
       final String routing;
-      final Integer backendVersion;
       final String version;
       final String versionType;
 
@@ -1767,14 +1693,12 @@ public class OpenSearchIO {
           String id,
           Integer retryOnConflict,
           String routing,
-          Integer backendVersion,
           String version,
           String versionType) {
         this.index = index;
         this.id = id;
         this.retryOnConflict = retryOnConflict;
         this.routing = routing;
-        this.backendVersion = backendVersion;
         this.version = version;
         this.versionType = versionType;
       }
@@ -1798,10 +1722,7 @@ public class OpenSearchIO {
         if (value.routing != null) {
           gen.writeStringField("routing", value.routing);
         }
-        if (value.retryOnConflict != null && value.backendVersion <= 6) {
-          gen.writeNumberField("_retry_on_conflict", value.retryOnConflict);
-        }
-        if (value.retryOnConflict != null && value.backendVersion >= 7) {
+        if (value.retryOnConflict != null) {
           gen.writeNumberField("retry_on_conflict", value.retryOnConflict);
         }
         if (value.version != null) {
@@ -1815,14 +1736,13 @@ public class OpenSearchIO {
     }
 
     @VisibleForTesting
-    static String createBulkApiEntity(DocToBulk spec, String document, int backendVersion)
-        throws IOException {
+    static String createBulkApiEntity(DocToBulk spec, String document) throws IOException {
       String documentMetadata = "{}";
       boolean isDelete = false;
       if (spec.getIndexFn() != null || spec.getIdFn() != null || spec.getRoutingFn() != null) {
         // parse once and reused for efficiency
         JsonNode parsedDocument = OBJECT_MAPPER.readTree(document);
-        documentMetadata = getDocumentMetadata(spec, parsedDocument, backendVersion);
+        documentMetadata = getDocumentMetadata(spec, parsedDocument);
         if (spec.getIsDeleteFn() != null) {
           isDelete = spec.getIsDeleteFn().apply(parsedDocument);
         }
@@ -1870,8 +1790,8 @@ public class OpenSearchIO {
      * @return the document address as JSON or the default
      * @throws IOException if the document cannot be parsed as JSON
      */
-    private static String getDocumentMetadata(
-        DocToBulk spec, JsonNode parsedDocument, int backendVersion) throws IOException {
+    private static String getDocumentMetadata(DocToBulk spec, JsonNode parsedDocument)
+        throws IOException {
       DocumentMetadata metadata =
           new DocumentMetadata(
               spec.getIndexFn() != null
@@ -1883,7 +1803,6 @@ public class OpenSearchIO {
                   ? DEFAULT_RETRY_ON_CONFLICT
                   : null,
               spec.getRoutingFn() != null ? spec.getRoutingFn().apply(parsedDocument) : null,
-              backendVersion,
               spec.getDocVersionFn() != null ? spec.getDocVersionFn().apply(parsedDocument) : null,
               spec.getDocVersionType());
       return OBJECT_MAPPER.writeValueAsString(metadata);
@@ -1893,25 +1812,15 @@ public class OpenSearchIO {
     @VisibleForTesting
     static class DocToBulkFn extends DoFn<String, Document> {
       private final DocToBulk spec;
-      private int backendVersion;
 
       public DocToBulkFn(DocToBulk spec) {
         this.spec = spec;
       }
 
-      @Setup
-      public void setup() throws IOException {
-        if (spec.getBackendVersion() != null) {
-          backendVersion = spec.getBackendVersion();
-        } else {
-          backendVersion = OpenSearchIO.getBackendVersion(spec.getConnectionConfiguration());
-        }
-      }
-
       @ProcessElement
       public void processElement(ProcessContext c) throws IOException {
         String inputDoc = c.element();
-        String bulkDirective = createBulkApiEntity(spec, inputDoc, backendVersion);
+        String bulkDirective = createBulkApiEntity(spec, inputDoc);
         c.output(
             Document.create()
                 .withInputDoc(inputDoc)
@@ -2142,12 +2051,6 @@ public class OpenSearchIO {
       return this;
     }
 
-    /** Refer to {@link DocToBulk#withBackendVersion}. */
-    public Write withBackendVersion(int backendVersion) {
-      docToBulk = docToBulk.withBackendVersion(backendVersion);
-      return this;
-    }
-
     /** Refer to {@link DocToBulk#withIsDeleteFn}. */
     public Write withIsDeleteFn(Write.BooleanFieldValueExtractFn isDeleteFn) {
       docToBulk = docToBulk.withIsDeleteFn(isDeleteFn);
@@ -2159,7 +2062,6 @@ public class OpenSearchIO {
     /** Refer to {@link BulkIO#withConnectionConfiguration}. */
     public Write withConnectionConfiguration(ConnectionConfiguration connectionConfiguration) {
       checkArgument(connectionConfiguration != null, "connectionConfiguration can not be null");
-      docToBulk = docToBulk.withConnectionConfiguration(connectionConfiguration);
       bulkIO = bulkIO.withConnectionConfiguration(connectionConfiguration);
       return this;
     }
@@ -2894,45 +2796,6 @@ public class OpenSearchIO {
           restClient.close();
         }
       }
-    }
-  }
-
-  private static void maybeLogVersionDeprecationWarning(int clusterVersion) {
-    if (DEPRECATED_CLUSTER_VERSIONS.contains(clusterVersion)) {
-      LOG.warn(
-          "Support for OpenSearch cluster version {} will be dropped in a future release of "
-              + "the Apache Beam SDK",
-          clusterVersion);
-    }
-  }
-
-  static int getBackendVersion(RestClient restClient) {
-    try {
-      Request request = new Request("GET", "");
-      Response response = restClient.performRequest(request);
-      JsonNode jsonNode = parseResponse(response.getEntity());
-      int backendVersion =
-          Integer.parseInt(jsonNode.path("version").path("number").asText().substring(0, 1));
-      checkArgument(
-          VALID_CLUSTER_VERSIONS.contains(backendVersion),
-          "The OpenSearch version to connect to is %s.x. "
-              + "This version of the OpenSearchIO is only compatible with "
-              + "OpenSearch "
-              + VALID_CLUSTER_VERSIONS,
-          backendVersion);
-      maybeLogVersionDeprecationWarning(backendVersion);
-      return backendVersion;
-
-    } catch (IOException e) {
-      throw new IllegalArgumentException("Cannot get OpenSearch version", e);
-    }
-  }
-
-  static int getBackendVersion(ConnectionConfiguration connectionConfiguration) {
-    try (RestClient restClient = connectionConfiguration.createClient()) {
-      return getBackendVersion(restClient);
-    } catch (IOException e) {
-      throw new IllegalArgumentException("Cannot get OpenSearch version", e);
     }
   }
 }

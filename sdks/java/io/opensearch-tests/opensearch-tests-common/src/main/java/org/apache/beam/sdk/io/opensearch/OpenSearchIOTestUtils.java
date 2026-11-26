@@ -18,7 +18,6 @@
 package org.apache.beam.sdk.io.opensearch;
 
 import static org.apache.beam.sdk.io.opensearch.OpenSearchIO.ConnectionConfiguration;
-import static org.apache.beam.sdk.io.opensearch.OpenSearchIO.getBackendVersion;
 import static org.apache.beam.sdk.io.opensearch.OpenSearchIO.parseResponse;
 import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestCommon.getEsIndex;
 
@@ -149,32 +148,18 @@ class OpenSearchIOTestUtils {
   }
 
   public static void setDefaultTemplate(RestClient restClient) throws IOException {
-    String templateUrl = "/_template/default";
-    int backendVersion = getBackendVersion(restClient);
-
-    if (backendVersion > 7) {
-      templateUrl = "/_index_template/default";
-    }
-
-    Request request = new Request("PUT", templateUrl);
+    Request request = new Request("PUT", "/_index_template/default");
     String settings =
         "\"settings\": {"
             + "   \"index.number_of_shards\": 1,"
             + "   \"index.number_of_replicas\": 0,"
             + "   \"index.store.stats_refresh_interval\": 0"
             + "  }";
-    String template = "\"*\",";
-
-    if (backendVersion > 7) {
-      template = "{" + settings + "}";
-      settings = "";
-    }
 
     NStringEntity body =
         new NStringEntity(
             String.format(
-                "{" + "\"index_patterns\": [\"beam*\"]," + "\"template\": %s %s" + "}",
-                template, settings),
+                "{" + "\"index_patterns\": [\"beam*\"]," + "\"template\": {%s}" + "}", settings),
             ContentType.APPLICATION_JSON);
 
     request.setEntity(body);
@@ -249,11 +234,7 @@ class OpenSearchIOTestUtils {
    */
   static long refreshIndexAndGetCurrentNumDocs(
       ConnectionConfiguration connectionConfiguration, RestClient restClient) throws IOException {
-    return refreshIndexAndGetCurrentNumDocs(
-        restClient,
-        connectionConfiguration.getIndex(),
-        getBackendVersion(connectionConfiguration),
-        null);
+    return refreshIndexAndGetCurrentNumDocs(restClient, connectionConfiguration.getIndex(), null);
   }
 
   /**
@@ -272,15 +253,12 @@ class OpenSearchIOTestUtils {
       @Nullable Map<String, String> urlParams)
       throws IOException {
     return refreshIndexAndGetCurrentNumDocs(
-        restClient,
-        connectionConfiguration.getIndex(),
-        getBackendVersion(connectionConfiguration),
-        urlParams);
+        restClient, connectionConfiguration.getIndex(), urlParams);
   }
 
-  static long refreshIndexAndGetCurrentNumDocs(
-      RestClient restClient, String index, int backendVersion) throws IOException {
-    return refreshIndexAndGetCurrentNumDocs(restClient, index, backendVersion, null);
+  static long refreshIndexAndGetCurrentNumDocs(RestClient restClient, String index)
+      throws IOException {
+    return refreshIndexAndGetCurrentNumDocs(restClient, index, null);
   }
 
   /**
@@ -293,10 +271,7 @@ class OpenSearchIOTestUtils {
    * @throws IOException On error communicating with OpenSearch
    */
   static long refreshIndexAndGetCurrentNumDocs(
-      RestClient restClient,
-      String index,
-      int backendVersion,
-      @Nullable Map<String, String> urlParams)
+      RestClient restClient, String index, @Nullable Map<String, String> urlParams)
       throws IOException {
     long result = 0;
     try {
@@ -309,11 +284,7 @@ class OpenSearchIOTestUtils {
       }
       Response response = restClient.performRequest(request);
       JsonNode searchResult = OpenSearchIO.parseResponse(response.getEntity());
-      if (backendVersion >= 7) {
-        result = searchResult.path("hits").path("total").path("value").asLong();
-      } else {
-        result = searchResult.path("hits").path("total").asLong();
-      }
+      result = searchResult.path("hits").path("total").path("value").asLong();
     } catch (IOException e) {
       // it is fine to ignore bellow exceptions because in testWriteWithBatchSize* sometimes,
       // we call upgrade before any doc have been written
@@ -478,11 +449,7 @@ class OpenSearchIOTestUtils {
       return numHits;
     }
 
-    if (getBackendVersion(connectionConfiguration) >= 7) {
-      return searchResult.path("hits").path("total").path("value").asInt();
-    } else {
-      return searchResult.path("hits").path("total").asInt();
-    }
+    return searchResult.path("hits").path("total").path("value").asInt();
   }
 
   static RestClient clientFromContainer(ElasticsearchContainer container) {

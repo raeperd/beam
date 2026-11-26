@@ -24,7 +24,6 @@ import static org.apache.beam.sdk.io.opensearch.OpenSearchIO.DocToBulk;
 import static org.apache.beam.sdk.io.opensearch.OpenSearchIO.Read;
 import static org.apache.beam.sdk.io.opensearch.OpenSearchIO.RetryConfiguration.DEFAULT_RETRY_PREDICATE;
 import static org.apache.beam.sdk.io.opensearch.OpenSearchIO.Write;
-import static org.apache.beam.sdk.io.opensearch.OpenSearchIO.getBackendVersion;
 import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestUtils.FAMOUS_SCIENTISTS;
 import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestUtils.INVALID_DOCS_IDS;
 import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestUtils.INVALID_LONG_ID;
@@ -242,7 +241,7 @@ class OpenSearchIOTestCommon {
     pipeline.run();
   }
 
-  /** Point in Time search is currently available for OpenSearch version 8+. */
+  /** Tests reading with a point in time search. */
   void testReadPIT() throws Exception {
     if (!useAsITests) {
       OpenSearchIOTestUtils.insertTestDocuments(connectionConfiguration, numDocs, restClient);
@@ -322,8 +321,7 @@ class OpenSearchIOTestCommon {
 
   /** Test that DocToBulk and BulkIO can be constructed and operate independently of Write. */
   void testDocToBulkAndBulkIO() throws Exception {
-    DocToBulk docToBulk =
-        OpenSearchIO.docToBulk().withConnectionConfiguration(connectionConfiguration);
+    DocToBulk docToBulk = OpenSearchIO.docToBulk();
     BulkIO bulkIO = OpenSearchIO.bulkIO().withConnectionConfiguration(connectionConfiguration);
 
     List<String> data =
@@ -350,9 +348,7 @@ class OpenSearchIOTestCommon {
   List<Document> serializeDocs(OpenSearchIO.Write write, List<String> jsonDocs) throws IOException {
     List<Document> serializedInput = new ArrayList<>();
     for (String doc : jsonDocs) {
-      String bulkDoc =
-          DocToBulk.createBulkApiEntity(
-              write.getDocToBulk(), doc, getBackendVersion(connectionConfiguration));
+      String bulkDoc = DocToBulk.createBulkApiEntity(write.getDocToBulk(), doc);
       Document r =
           Document.create()
               .withInputDoc(doc)
@@ -518,7 +514,6 @@ class OpenSearchIOTestCommon {
       Write write =
           OpenSearchIO.write()
               .withConnectionConfiguration(clientConfig)
-              .withBackendVersion(8) // Mock server does not return proper version
               .withMaxBatchSize(numDocs + 1)
               .withMaxBatchSizeBytes(
                   Long.MAX_VALUE) // Max long number to make sure all docs are flushed in one batch.
@@ -592,9 +587,7 @@ class OpenSearchIOTestCommon {
 
       List<Document> serializedInput = new ArrayList<>();
       for (String doc : input) {
-        String bulkDoc =
-            DocToBulk.createBulkApiEntity(
-                write.getDocToBulk(), doc, getBackendVersion(connectionConfiguration));
+        String bulkDoc = DocToBulk.createBulkApiEntity(write.getDocToBulk(), doc);
         Document r =
             Document.create()
                 .withInputDoc(doc)
@@ -645,9 +638,7 @@ class OpenSearchIOTestCommon {
               numDocs, OpenSearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
       List<Document> serializedInput = new ArrayList<>();
       for (String doc : input) {
-        String bulkDoc =
-            DocToBulk.createBulkApiEntity(
-                write.getDocToBulk(), doc, getBackendVersion(connectionConfiguration));
+        String bulkDoc = DocToBulk.createBulkApiEntity(write.getDocToBulk(), doc);
         Document r =
             Document.create()
                 .withInputDoc(doc)
@@ -766,9 +757,7 @@ class OpenSearchIOTestCommon {
       // Note that tests run in parallel, so without disambiguation multiple tests might be
       // interacting with the index named after a particular scientist
       String index = scientist.toLowerCase() + disambiguation;
-      long count =
-          refreshIndexAndGetCurrentNumDocs(
-              restClient, index, getBackendVersion(connectionConfiguration));
+      long count = refreshIndexAndGetCurrentNumDocs(restClient, index);
       assertEquals(scientist + " index holds incorrect count", docsPerScientist, count);
     }
   }
@@ -782,8 +771,6 @@ class OpenSearchIOTestCommon {
     // Note that tests run in parallel, so without disambiguation multiple tests might be
     // interacting with the index named after a particular scientist
     String disambiguation = "testWriteWithFullAddressing".toLowerCase();
-
-    int backendVersion = getBackendVersion(restClient);
 
     List<String> data =
         OpenSearchIOTestUtils.createDocuments(
@@ -800,7 +787,7 @@ class OpenSearchIOTestCommon {
 
     for (String scientist : FAMOUS_SCIENTISTS) {
       String index = scientist.toLowerCase() + disambiguation;
-      long count = refreshIndexAndGetCurrentNumDocs(restClient, index, backendVersion);
+      long count = refreshIndexAndGetCurrentNumDocs(restClient, index);
       assertEquals("Incorrect count for " + index, numDocs / NUM_SCIENTISTS, count);
     }
   }
