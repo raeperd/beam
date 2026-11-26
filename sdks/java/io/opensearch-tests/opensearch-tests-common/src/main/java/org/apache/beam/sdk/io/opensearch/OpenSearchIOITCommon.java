@@ -18,7 +18,6 @@
 package org.apache.beam.sdk.io.opensearch;
 
 import static org.apache.beam.sdk.io.opensearch.OpenSearchIO.ConnectionConfiguration;
-import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestCommon.ES_TYPE;
 import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestCommon.NUM_DOCS_ITESTS;
 import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestCommon.getEsIndex;
 
@@ -111,7 +110,6 @@ public class OpenSearchIOITCommon {
         new String[] {
           "http://" + options.getOpenSearchServer() + ":" + options.getOpenSearchHttpPort()
         },
-        mode.getIndex(),
-        ES_TYPE);
+        mode.getIndex());
   }
 }

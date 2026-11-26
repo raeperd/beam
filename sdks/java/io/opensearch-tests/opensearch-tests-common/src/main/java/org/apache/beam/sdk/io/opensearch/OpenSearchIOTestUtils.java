@@ -20,7 +20,6 @@ package org.apache.beam.sdk.io.opensearch;
 import static org.apache.beam.sdk.io.opensearch.OpenSearchIO.ConnectionConfiguration;
 import static org.apache.beam.sdk.io.opensearch.OpenSearchIO.getBackendVersion;
 import static org.apache.beam.sdk.io.opensearch.OpenSearchIO.parseResponse;
-import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestCommon.ES_TYPE;
 import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestCommon.getEsIndex;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -206,15 +205,11 @@ class OpenSearchIOTestUtils {
       throws IOException {
     StringBuilder bulkRequest = new StringBuilder();
     int i = 0;
-    String type = connectionConfiguration.getType();
     for (String document : data) {
       bulkRequest.append(
           String.format(
-              "{ \"index\" : { \"_index\" : \"%s\", %s \"_id\" : \"%s\" } }%n%s%n",
-              connectionConfiguration.getIndex(),
-              type != null ? String.format("\"_type\" : \"%s\",", type) : "",
-              i++,
-              document));
+              "{ \"index\" : { \"_index\" : \"%s\", \"_id\" : \"%s\" } }%n%s%n",
+              connectionConfiguration.getIndex(), i++, document));
     }
     String endPoint = connectionConfiguration.getBulkEndPoint();
     HttpEntity requestBody =
@@ -245,9 +240,9 @@ class OpenSearchIOTestUtils {
 
   /**
    * Forces a refresh of the given index to make recently inserted documents available for search
-   * using the index and type named in the connectionConfiguration.
+   * using the index named in the connectionConfiguration.
    *
-   * @param connectionConfiguration providing the index and type
+   * @param connectionConfiguration providing the index
    * @param restClient To use for issuing queries
    * @return The number of docs in the index
    * @throws IOException On error communicating with OpenSearch
@@ -257,16 +252,15 @@ class OpenSearchIOTestUtils {
     return refreshIndexAndGetCurrentNumDocs(
         restClient,
         connectionConfiguration.getIndex(),
-        connectionConfiguration.getType(),
         getBackendVersion(connectionConfiguration),
         null);
   }
 
   /**
    * Forces a refresh of the given index to make recently inserted documents available for search
-   * using the index and type named in the connectionConfiguration.
+   * using the index named in the connectionConfiguration.
    *
-   * @param connectionConfiguration providing the index and type
+   * @param connectionConfiguration providing the index
    * @param restClient To use for issuing queries
    * @param urlParams Optional key/value pairs describing URL params for ES APIs
    * @return The number of docs in the index
@@ -280,14 +274,13 @@ class OpenSearchIOTestUtils {
     return refreshIndexAndGetCurrentNumDocs(
         restClient,
         connectionConfiguration.getIndex(),
-        connectionConfiguration.getType(),
         getBackendVersion(connectionConfiguration),
         urlParams);
   }
 
   static long refreshIndexAndGetCurrentNumDocs(
-      RestClient restClient, String index, String type, int backendVersion) throws IOException {
-    return refreshIndexAndGetCurrentNumDocs(restClient, index, type, backendVersion, null);
+      RestClient restClient, String index, int backendVersion) throws IOException {
+    return refreshIndexAndGetCurrentNumDocs(restClient, index, backendVersion, null);
   }
 
   /**
@@ -295,7 +288,6 @@ class OpenSearchIOTestUtils {
    *
    * @param restClient To use for issuing queries
    * @param index The OpenSearch index
-   * @param type The OpenSearch type
    * @param urlParams Optional key/value pairs describing URL params for ES APIs
    * @return The number of docs in the index
    * @throws IOException On error communicating with OpenSearch
@@ -303,7 +295,6 @@ class OpenSearchIOTestUtils {
   static long refreshIndexAndGetCurrentNumDocs(
       RestClient restClient,
       String index,
-      String type,
       int backendVersion,
       @Nullable Map<String, String> urlParams)
       throws IOException {
@@ -311,7 +302,7 @@ class OpenSearchIOTestUtils {
     try {
       flushAndRefreshAllIndices(restClient);
 
-      String endPoint = generateSearchPath(index, type);
+      String endPoint = generateSearchPath(index);
       Request request = new Request("GET", endPoint);
       if (urlParams != null) {
         request.addParameters(urlParams);
@@ -327,7 +318,7 @@ class OpenSearchIOTestUtils {
       // it is fine to ignore bellow exceptions because in testWriteWithBatchSize* sometimes,
       // we call upgrade before any doc have been written
       // (when there are fewer docs processed than batchSize).
-      // In that cases index/type has not been created (created upon first doc insertion)
+      // In that cases index has not been created (created upon first doc insertion)
       if (!e.getMessage().contains("index_not_found_exception")) {
         throw e;
       }
@@ -384,7 +375,7 @@ class OpenSearchIOTestUtils {
   /**
    * Executes a query for the named scientist and returns the count from the result.
    *
-   * @param connectionConfiguration Specifies the index and type
+   * @param connectionConfiguration Specifies the index
    * @param restClient To use to execute the call
    * @param scientistName The scientist to query for
    * @param urlParams Optional key/value pairs describing URL params for ES APIs
@@ -405,16 +396,12 @@ class OpenSearchIOTestUtils {
    * Creates a _search API path depending on ConnectionConfiguration and url params.
    *
    * @param index Optional OpenSearch index
-   * @param type Optional OpenSearch type
    * @return The _search endpoint for the provided settings.
    */
-  static String generateSearchPath(@Nullable String index, @Nullable String type) {
+  static String generateSearchPath(@Nullable String index) {
     StringBuilder sb = new StringBuilder();
     if (index != null) {
       sb.append("/").append(index);
-    }
-    if (type != null) {
-      sb.append("/").append(type);
     }
 
     sb.append("/_search");
@@ -425,18 +412,17 @@ class OpenSearchIOTestUtils {
   /**
    * Creates a _search API path depending on ConnectionConfiguration and url params.
    *
-   * @param connectionConfiguration Specifies the index and type
+   * @param connectionConfiguration Specifies the index
    * @return The _search endpoint for the provided settings.
    */
   static String generateSearchPath(ConnectionConfiguration connectionConfiguration) {
-    return generateSearchPath(
-        connectionConfiguration.getIndex(), connectionConfiguration.getType());
+    return generateSearchPath(connectionConfiguration.getIndex());
   }
 
   /**
    * Executes a match query for given field/value and returns the count of results.
    *
-   * @param connectionConfiguration Specifies the index and type
+   * @param connectionConfiguration Specifies the index
    * @param restClient To use to execute the call
    * @param field The field to query
    * @param value The value to match
@@ -518,7 +504,7 @@ class OpenSearchIOTestUtils {
     String[] hostStrings =
         restClient.getNodes().stream().map(node -> node.getHost().toURI()).toArray(String[]::new);
 
-    return ConnectionConfiguration.create(hostStrings, getEsIndex(), ES_TYPE)
+    return ConnectionConfiguration.create(hostStrings, getEsIndex())
         .withSocketTimeout(120000)
         .withConnectTimeout(5000);
   }

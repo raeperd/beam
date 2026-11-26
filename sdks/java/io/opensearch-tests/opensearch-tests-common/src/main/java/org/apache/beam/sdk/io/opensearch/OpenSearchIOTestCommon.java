@@ -138,21 +138,14 @@ class OpenSearchIOTestCommon {
   private static final int MAX_ATTEMPTS = 3;
   private static final String[] BAD_FORMATTED_DOC = {"{ \"x\" :a,\"y\":\"ab\" }"};
   private static final String OK_REQUEST =
-      "{ \"index\" : { \"_index\" : \"test\", \"_type\" : \"doc\", \"_id\" : \"1\" } }\n"
-          + "{ \"field1\" : 1 }\n";
-  private static final String OK_REQUEST_NO_TYPE =
       "{ \"index\" : { \"_index\" : \"test\", \"_id\" : \"1\" } }\n" + "{ \"field1\" : 1 }\n";
   private static final String BAD_REQUEST =
-      "{ \"index\" : { \"_index\" : \"test\", \"_type\" : \"doc\", \"_id\" : \"1\" } }\n"
-          + "{ \"field1\" : @ }\n";
-  private static final String BAD_REQUEST_NO_TYPE =
       "{ \"index\" : { \"_index\" : \"test\", \"_id\" : \"1\" } }\n" + "{ \"field1\" : @ }\n";
 
   static String getEsIndex() {
     return "beam" + Thread.currentThread().getId();
   }
 
-  static final String ES_TYPE = "test";
   static final long NUM_DOCS_UTESTS = 40L;
   static final long NUM_DOCS_ITESTS = 50000L;
   static final float ACCEPTABLE_EMPTY_SPLITS_PERCENTAGE = 0.5f;
@@ -775,68 +768,15 @@ class OpenSearchIOTestCommon {
       String index = scientist.toLowerCase() + disambiguation;
       long count =
           refreshIndexAndGetCurrentNumDocs(
-              restClient,
-              index,
-              connectionConfiguration.getType(),
-              getBackendVersion(connectionConfiguration));
+              restClient, index, getBackendVersion(connectionConfiguration));
       assertEquals(scientist + " index holds incorrect count", docsPerScientist, count);
     }
   }
 
-  /** Returns TYPE_0 or TYPE_1 based on the modulo 2 of the hash of the named field. */
-  static class Modulo2ValueFn implements Write.FieldValueExtractFn {
-    private final String fieldName;
-
-    Modulo2ValueFn(String fieldName) {
-      this.fieldName = fieldName;
-    }
-
-    @Override
-    public String apply(JsonNode input) {
-      return "TYPE_" + input.path(fieldName).asText().hashCode() % 2;
-    }
-  }
-
   /**
-   * Tests that documents are dynamically routed to different types and not the type that is given
-   * in the configuration. Documents should be routed to a type of type_0 or type_1 using a modulo
-   * approach of the explicit id.
-   *
-   * <p>This test does not work with ES 6 because ES 6 does not allow one mapping has more than 1
-   * type
-   */
-  void testWriteWithTypeFn2x5x() throws Exception {
-    // defensive coding: this test requires an even number of docs
-    long adjustedNumDocs = (numDocs & 1) == 0 ? numDocs : numDocs + 1;
-
-    List<String> data =
-        OpenSearchIOTestUtils.createDocuments(
-            adjustedNumDocs, OpenSearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
-    pipeline
-        .apply(Create.of(data))
-        .apply(
-            OpenSearchIO.write()
-                .withConnectionConfiguration(connectionConfiguration)
-                .withTypeFn(new Modulo2ValueFn("id")));
-    pipeline.run();
-
-    for (int i = 0; i < 2; i++) {
-      String type = "TYPE_" + i;
-      long count =
-          refreshIndexAndGetCurrentNumDocs(
-              restClient,
-              connectionConfiguration.getIndex(),
-              type,
-              getBackendVersion(connectionConfiguration));
-      assertEquals(type + " holds incorrect count", adjustedNumDocs / 2, count);
-    }
-  }
-
-  /**
-   * Tests that documents are correctly routed when index, type and document ID functions are
-   * provided to overwrite the defaults of using the configuration and auto-generation of the
-   * document IDs by OpenSearch. The scientist name is used for the index, type and document ID. As
-   * a result there should be only a single document in each index/type.
+   * Tests that documents are correctly routed when index and document ID functions are provided to
+   * overwrite the defaults of using the configuration and auto-generation of the document IDs by
+   * OpenSearch. The scientist name is used for the index and the id for the document ID.
    */
   void testWriteWithFullAddressing() throws Exception {
     // Note that tests run in parallel, so without disambiguation multiple tests might be
@@ -855,20 +795,13 @@ class OpenSearchIOTestCommon {
             .withIdFn(new ExtractValueFn("id"))
             .withIndexFn(new ExtractValueFn("scientist", disambiguation));
 
-    if (backendVersion <= 7) {
-      write = write.withTypeFn(new Modulo2ValueFn("scientist"));
-    }
-
     pipeline.apply(Create.of(data)).apply(write);
     pipeline.run();
 
     for (String scientist : FAMOUS_SCIENTISTS) {
       String index = scientist.toLowerCase() + disambiguation;
-      for (int i = 0; i < 2; i++) {
-        String type = backendVersion <= 7 ? "TYPE_" + scientist.hashCode() % 2 : null;
-        long count = refreshIndexAndGetCurrentNumDocs(restClient, index, type, backendVersion);
-        assertEquals("Incorrect count for " + index + "/" + type, numDocs / NUM_SCIENTISTS, count);
-      }
+      long count = refreshIndexAndGetCurrentNumDocs(restClient, index, backendVersion);
+      assertEquals("Incorrect count for " + index, numDocs / NUM_SCIENTISTS, count);
     }
   }
 
@@ -1192,15 +1125,8 @@ class OpenSearchIOTestCommon {
 
   /** Test that the default predicate correctly parses chosen error code. */
   void testDefaultRetryPredicate(RestClient restClient) throws IOException {
-    HttpEntity entity1, entity2;
-
-    if (getBackendVersion(restClient) > 7) {
-      entity1 = new NStringEntity(BAD_REQUEST_NO_TYPE, ContentType.APPLICATION_JSON);
-      entity2 = new NStringEntity(OK_REQUEST_NO_TYPE, ContentType.APPLICATION_JSON);
-    } else {
-      entity1 = new NStringEntity(BAD_REQUEST, ContentType.APPLICATION_JSON);
-      entity2 = new NStringEntity(OK_REQUEST, ContentType.APPLICATION_JSON);
-    }
+    HttpEntity entity1 = new NStringEntity(BAD_REQUEST, ContentType.APPLICATION_JSON);
+    HttpEntity entity2 = new NStringEntity(OK_REQUEST, ContentType.APPLICATION_JSON);
 
     Request request = new Request("POST", "/_bulk");
     request.addParameters(Collections.emptyMap());

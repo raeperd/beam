@@ -69,7 +69,7 @@ public class OpenSearchIOTest implements Serializable {
   @Before
   public void setup() throws IOException {
     if (connectionConfiguration == null) {
-      connectionConfiguration = createConnectionConfig(client).builder().setType(null).build();
+      connectionConfiguration = createConnectionConfig(client);
       openSearchIOTestCommon = new OpenSearchIOTestCommon(connectionConfiguration, client, false);
 
       deleteIndex(client, getEsIndex());

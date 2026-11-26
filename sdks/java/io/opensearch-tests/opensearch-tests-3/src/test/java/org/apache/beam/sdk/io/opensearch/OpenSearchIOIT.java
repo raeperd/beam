@@ -129,9 +129,8 @@ public class OpenSearchIOIT {
 
   /**
    * This test verifies volume loading of OpenSearch using explicit document IDs and routed to an
-   * index named the same as the scientist, and type which is based on the modulo 2 of the scientist
-   * name. The goal of this IT is to help observe and verify that the overhead of adding the
-   * functions to parse the document and extract the ID is acceptable.
+   * index named the same as the scientist. The goal of this IT is to help observe and verify that
+   * the overhead of adding the functions to parse the document and extract the ID is acceptable.
    */
   @Test
   public void testWriteWithFullAddressingVolume() throws Exception {

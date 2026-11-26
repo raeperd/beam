@@ -127,12 +127,12 @@ import org.slf4j.LoggerFactory;
  * PCollection&lt;String&gt;} representing JSON documents.
  *
  * <p>To configure the {@link OpenSearchIO#read}, you have to provide a connection configuration
- * containing the HTTP address of the instances, an index name and a type. The following example
- * illustrates options for configuring the source:
+ * containing the HTTP address of the instances and an index name. The following example illustrates
+ * options for configuring the source:
  *
  * <pre>{@code
  * pipeline.apply(OpenSearchIO.read().withConnectionConfiguration(
- *    OpenSearchIO.ConnectionConfiguration.create("http://host:9200", "my-index", "my-type")
+ *    OpenSearchIO.ConnectionConfiguration.create("http://host:9200", "my-index")
  * )
  *
  * }</pre>
@@ -192,7 +192,7 @@ import org.slf4j.LoggerFactory;
  * pipeline
  *   .apply(...)
  *   .apply(OpenSearchIO.write().withConnectionConfiguration(
- *      OpenSearchIO.ConnectionConfiguration.create("http://host:9200", "my-index", "my-type")
+ *      OpenSearchIO.ConnectionConfiguration.create("http://host:9200", "my-index")
  *   )
  *
  * }</pre>
@@ -338,8 +338,6 @@ public class OpenSearchIO {
 
     public abstract String getIndex();
 
-    public abstract @Nullable String getType();
-
     public abstract @Nullable Integer getSocketTimeout();
 
     public abstract @Nullable Integer getConnectTimeout();
@@ -372,8 +370,6 @@ public class OpenSearchIO {
 
       abstract Builder setIndex(String index);
 
-      abstract Builder setType(String type);
-
       abstract Builder setSocketTimeout(Integer maxRetryTimeout);
 
       abstract Builder setConnectTimeout(Integer connectTimeout);
@@ -390,28 +386,6 @@ public class OpenSearchIO {
      *
      * @param addresses list of addresses of OpenSearch nodes
      * @param index the index toward which the requests will be issued
-     * @param type the document type toward which the requests will be issued
-     * @return the connection configuration object
-     */
-    public static ConnectionConfiguration create(String[] addresses, String index, String type) {
-      checkArgument(addresses != null, "addresses can not be null");
-      checkArgument(addresses.length > 0, "addresses can not be empty");
-      checkArgument(index != null, "index can not be null");
-      checkArgument(type != null, "type can not be null");
-      return new AutoValue_OpenSearchIO_ConnectionConfiguration.Builder()
-          .setAddresses(Arrays.asList(addresses))
-          .setIndex(index)
-          .setType(type)
-          .setTrustSelfSignedCerts(false)
-          .setCompressionEnabled(true)
-          .build();
-    }
-
-    /**
-     * Creates a new OpenSearch connection configuration with no default type.
-     *
-     * @param addresses list of addresses of OpenSearch nodes
-     * @param index the index toward which the requests will be issued
      * @return the connection configuration object
      */
     public static ConnectionConfiguration create(String[] addresses, String index) {
@@ -421,14 +395,13 @@ public class OpenSearchIO {
       return new AutoValue_OpenSearchIO_ConnectionConfiguration.Builder()
           .setAddresses(Arrays.asList(addresses))
           .setIndex(index)
-          .setType("")
           .setTrustSelfSignedCerts(false)
           .setCompressionEnabled(true)
           .build();
     }
 
     /**
-     * Creates a new OpenSearch connection configuration with no default index nor type.
+     * Creates a new OpenSearch connection configuration with no default index.
      *
      * @param addresses list of addresses of OpenSearch nodes
      * @return the connection configuration object
@@ -439,7 +412,6 @@ public class OpenSearchIO {
       return new AutoValue_OpenSearchIO_ConnectionConfiguration.Builder()
           .setAddresses(Arrays.asList(addresses))
           .setIndex("")
-          .setType("")
           .setTrustSelfSignedCerts(false)
           .setCompressionEnabled(true)
           .build();
@@ -448,29 +420,17 @@ public class OpenSearchIO {
     /**
      * Generates the API endpoint prefix based on the set values.
      *
-     * <p>Based on ConnectionConfiguration constructors, we know that one of the following is true:
-     *
-     * <ul>
-     *   <li>index and type are non-empty strings
-     *   <li>index is non-empty string, type is empty string
-     *   <li>index and type are empty string
-     * </ul>
-     *
-     * <p>Example valid endpoints therefore include:
+     * <p>The index is either a name or the empty string, so the valid endpoints are:
      *
      * <ul>
      *   <li>/_bulk
      *   <li>/index_name/_bulk
-     *   <li>/index_name/type_name/_bulk
      * </ul>
      */
     public String getApiPrefix() {
       StringBuilder sb = new StringBuilder();
       if (!Strings.isNullOrEmpty(getIndex())) {
         sb.append("/").append(getIndex());
-      }
-      if (!Strings.isNullOrEmpty(getType())) {
-        sb.append("/").append(getType());
       }
       return sb.toString();
     }
@@ -672,7 +632,6 @@ public class OpenSearchIO {
     private void populateDisplayData(DisplayData.Builder builder) {
       builder.add(DisplayData.item("address", getAddresses().toString()));
       builder.add(DisplayData.item("index", getIndex()));
-      builder.addIfNotNull(DisplayData.item("type", getType()));
       builder.addIfNotNull(DisplayData.item("username", getUsername()));
       builder.addIfNotNull(DisplayData.item("keystore.path", getKeystorePath()));
       builder.addIfNotNull(DisplayData.item("socketTimeout", getSocketTimeout()));
@@ -1567,8 +1526,6 @@ public class OpenSearchIO {
 
     abstract Write.@Nullable FieldValueExtractFn getRoutingFn();
 
-    abstract Write.@Nullable FieldValueExtractFn getTypeFn();
-
     abstract Write.@Nullable FieldValueExtractFn getDocVersionFn();
 
     abstract @Nullable String getDocVersionType();
@@ -1594,8 +1551,6 @@ public class OpenSearchIO {
       abstract Builder setIndexFn(Write.FieldValueExtractFn indexFn);
 
       abstract Builder setRoutingFn(Write.FieldValueExtractFn routingFunction);
-
-      abstract Builder setTypeFn(Write.FieldValueExtractFn typeFn);
 
       abstract Builder setDocVersionFn(Write.FieldValueExtractFn docVersionFn);
 
@@ -1663,22 +1618,6 @@ public class OpenSearchIO {
     public DocToBulk withRoutingFn(Write.FieldValueExtractFn routingFn) {
       checkArgument(routingFn != null, "routingFn must not be null");
       return builder().setRoutingFn(routingFn).build();
-    }
-
-    /**
-     * Provide a function to extract the target type from the document allowing for dynamic document
-     * routing. Should the function throw an Exception then the batch will fail and the exception
-     * propagated. Users are encouraged to consider carefully if multipe types are a sensible model
-     * <a
-     * href="https://www.elastic.co/blog/index-type-parent-child-join-now-future-in-elasticsearch">as
-     * discussed in this blog</a>.
-     *
-     * @param typeFn to extract the destination index from
-     * @return the {@link DocToBulk} with the function set
-     */
-    public DocToBulk withTypeFn(Write.FieldValueExtractFn typeFn) {
-      checkArgument(typeFn != null, "typeFn must not be null");
-      return builder().setTypeFn(typeFn).build();
     }
 
     /**
@@ -1816,7 +1755,6 @@ public class OpenSearchIO {
     // Encapsulates the elements which form the metadata for an OpenSearch bulk operation
     private static class DocumentMetadata implements Serializable {
       final String index;
-      final String type;
       final String id;
       final Integer retryOnConflict;
       final String routing;
@@ -1826,7 +1764,6 @@ public class OpenSearchIO {
 
       DocumentMetadata(
           String index,
-          String type,
           String id,
           Integer retryOnConflict,
           String routing,
@@ -1835,7 +1772,6 @@ public class OpenSearchIO {
           String versionType) {
         this.index = index;
         this.id = id;
-        this.type = type;
         this.retryOnConflict = retryOnConflict;
         this.routing = routing;
         this.backendVersion = backendVersion;
@@ -1855,9 +1791,6 @@ public class OpenSearchIO {
         gen.writeStartObject();
         if (value.index != null) {
           gen.writeStringField("_index", value.index);
-        }
-        if (value.type != null) {
-          gen.writeStringField("_type", value.type);
         }
         if (value.id != null) {
           gen.writeStringField("_id", value.id);
@@ -1886,10 +1819,7 @@ public class OpenSearchIO {
         throws IOException {
       String documentMetadata = "{}";
       boolean isDelete = false;
-      if (spec.getIndexFn() != null
-          || spec.getTypeFn() != null
-          || spec.getIdFn() != null
-          || spec.getRoutingFn() != null) {
+      if (spec.getIndexFn() != null || spec.getIdFn() != null || spec.getRoutingFn() != null) {
         // parse once and reused for efficiency
         JsonNode parsedDocument = OBJECT_MAPPER.readTree(document);
         documentMetadata = getDocumentMetadata(spec, parsedDocument, backendVersion);
@@ -1931,12 +1861,12 @@ public class OpenSearchIO {
 
     /**
      * Extracts the components that comprise the document address from the document using the {@link
-     * Write.FieldValueExtractFn} configured. This allows any or all of the index, type and document
-     * id to be controlled on a per document basis. If none are provided then an empty default of
-     * {@code {}} is returned. Sanitization of the index is performed, automatically lower-casing
-     * the value as required by OpenSearch.
+     * Write.FieldValueExtractFn} configured. This allows any or all of the index and document id to
+     * be controlled on a per document basis. If none are provided then an empty default of {@code
+     * {}} is returned. Sanitization of the index is performed, automatically lower-casing the value
+     * as required by OpenSearch.
      *
-     * @param parsedDocument the json from which the index, type and id may be extracted
+     * @param parsedDocument the json from which the index and id may be extracted
      * @return the document address as JSON or the default
      * @throws IOException if the document cannot be parsed as JSON
      */
@@ -1947,7 +1877,6 @@ public class OpenSearchIO {
               spec.getIndexFn() != null
                   ? lowerCaseOrNull(spec.getIndexFn().apply(parsedDocument))
                   : null,
-              spec.getTypeFn() != null ? spec.getTypeFn().apply(parsedDocument) : null,
               spec.getIdFn() != null ? spec.getIdFn().apply(parsedDocument) : null,
               (Boolean.TRUE.equals(spec.getUsePartialUpdate())
                       || (spec.getUpsertScript() != null && !spec.getUpsertScript().isEmpty()))
@@ -2180,12 +2109,6 @@ public class OpenSearchIO {
     /** Refer to {@link DocToBulk#withRoutingFn}. */
     public Write withRoutingFn(FieldValueExtractFn routingFn) {
       docToBulk = docToBulk.withRoutingFn(routingFn);
-      return this;
-    }
-
-    /** Refer to {@link DocToBulk#withTypeFn}. */
-    public Write withTypeFn(FieldValueExtractFn typeFn) {
-      docToBulk = docToBulk.withTypeFn(typeFn);
       return this;
     }
 
@@ -2851,10 +2774,8 @@ public class OpenSearchIO {
         Response response = null;
         HttpEntity responseEntity = null;
 
-        // OpenSearch will default to the index/type provided the {@link
-        // ConnectionConfiguration} if none are set in the document meta (i.e.
-        // using OpenSearchIO$DocToBulk#withIndexFn and
-        // OpenSearchIO$DocToBulk#withTypeFn options)
+        // OpenSearch defaults to the index provided in the {@link ConnectionConfiguration} if
+        // none is set in the document meta (i.e. using OpenSearchIO$DocToBulk#withIndexFn)
         String endPoint = spec.getConnectionConfiguration().getBulkEndPoint();
 
         HttpEntity requestBody =
