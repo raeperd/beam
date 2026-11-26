@@ -17,7 +17,12 @@
  */
 
 plugins { id 'org.apache.beam.module' }
-applyJavaNature( automaticModuleName: 'org.apache.beam.sdk.io.opensearch')
+applyJavaNature(
+    automaticModuleName: 'org.apache.beam.sdk.io.opensearch',
+    generatedClassPatterns: [/^org\.apache\.beam\.sdk\.io\.opensearch\.protobufs\..*/],
+)
+// Generates the gRPC Bulk API classes from src/main/proto.
+applyGrpcNature()
 
 description = "Apache Beam :: SDKs :: Java :: IO :: OpenSearch"
 ext.summary = "IO to read and write on OpenSearch"
@@ -36,5 +41,12 @@ dependencies {
   implementation "org.apache.httpcomponents:httpasyncclient:4.1.4"
   implementation "org.apache.httpcomponents:httpcore-nio:4.4.12"
   implementation "org.opensearch.client:opensearch-rest-client:2.19.8"
+  implementation platform(library.java.google_cloud_platform_libraries_bom)
+  implementation library.java.grpc_api
+  implementation library.java.grpc_protobuf
+  implementation library.java.grpc_stub
+  implementation library.java.guava // the generated stub returns ListenableFuture
+  implementation library.java.protobuf_java
+  runtimeOnly library.java.grpc_netty_shaded
   testImplementation project(path: ":sdks:java:io:common")
 }

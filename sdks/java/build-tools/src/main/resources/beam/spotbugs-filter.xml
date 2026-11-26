@@ -85,4 +85,8 @@
   <Match>
     <Package name="org.apache.beam.sdk.io.gcp.bigquery.protos"/>
   </Match>
+  <Match>
+    <!-- Generated protobuf and gRPC classes for the OpenSearch gRPC Bulk API -->
+    <Package name="org.apache.beam.sdk.io.opensearch.protobufs"/>
+  </Match>
 </FindBugsFilter>
