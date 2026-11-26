@@ -50,7 +50,11 @@ public class OpenSearchIOGrpcTest implements Serializable {
   @BeforeClass
   public static void beforeClass() throws IOException {
     // Create the opensearch container.
-    container = createTestContainer(OpenSearchIOTest.IMAGE_TAG);
+    container =
+        createTestContainer(OpenSearchIOTest.IMAGE_TAG)
+            .withEnv("aux.transport.types", "transport-grpc")
+            .withEnv("aux.transport.transport-grpc.port", String.valueOf(OPENSEARCH_GRPC_PORT));
+    container.addExposedPort(OPENSEARCH_GRPC_PORT);
 
     // Start the container. This step might take some time...
     container.start();

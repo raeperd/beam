@@ -481,9 +481,7 @@ class OpenSearchIOTestUtils {
         .withEnv("DISABLE_SECURITY_PLUGIN", "true")
         .withEnv("DISABLE_INSTALL_DEMO_CONFIG", "true")
         .withEnv("OPENSEARCH_JAVA_OPTS", "-Xms512m -Xmx512m")
-        .withEnv("aux.transport.types", "transport-grpc")
-        .withEnv("aux.transport.transport-grpc.port", String.valueOf(OPENSEARCH_GRPC_PORT))
-        .withExposedPorts(OPENSEARCH_DEFAULT_PORT, OPENSEARCH_GRPC_PORT)
+        .withExposedPorts(OPENSEARCH_DEFAULT_PORT)
         .waitingFor(Wait.forHttp("/").forPort(OPENSEARCH_DEFAULT_PORT).forStatusCode(200))
         .withStartupTimeout(Duration.ofMinutes(3));
   }
