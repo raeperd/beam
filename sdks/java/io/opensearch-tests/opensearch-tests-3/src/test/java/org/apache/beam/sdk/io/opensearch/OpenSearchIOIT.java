@@ -22,13 +22,13 @@ import static org.apache.beam.sdk.io.opensearch.OpenSearchIO.ConnectionConfigura
 import org.apache.beam.sdk.io.opensearch.OpenSearchIOITCommon.OpenSearchPipelineOptions;
 import org.apache.beam.sdk.options.PipelineOptionsFactory;
 import org.apache.beam.sdk.testing.TestPipeline;
-import org.elasticsearch.client.RestClient;
 import org.junit.AfterClass;
 import org.junit.BeforeClass;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.junit.runners.JUnit4;
+import org.opensearch.client.RestClient;
 
 /**
  * A test of {@link OpenSearchIO} on an independent OpenSearch v9.x instance.

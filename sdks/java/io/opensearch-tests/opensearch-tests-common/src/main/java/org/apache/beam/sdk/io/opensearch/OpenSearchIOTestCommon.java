@@ -111,9 +111,6 @@ import org.apache.beam.vendor.guava.v32_1_2_jre.com.google.common.collect.Iterab
 import org.apache.http.HttpEntity;
 import org.apache.http.entity.ContentType;
 import org.apache.http.nio.entity.NStringEntity;
-import org.elasticsearch.client.Request;
-import org.elasticsearch.client.Response;
-import org.elasticsearch.client.RestClient;
 import org.hamcrest.CustomMatcher;
 import org.hamcrest.Description;
 import org.hamcrest.Matcher;
@@ -123,6 +120,9 @@ import org.joda.time.Duration;
 import org.joda.time.Instant;
 import org.junit.Assert;
 import org.junit.rules.ExpectedException;
+import org.opensearch.client.Request;
+import org.opensearch.client.Response;
+import org.opensearch.client.RestClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -475,7 +475,7 @@ class OpenSearchIOTestCommon {
     pipeline.run();
   }
 
-  void testWriteWithElasticClientResponseException() throws Exception {
+  void testWriteWithClientResponseException() throws Exception {
     Write write =
         OpenSearchIO.write()
             .withConnectionConfiguration(connectionConfiguration)
@@ -515,7 +515,7 @@ class OpenSearchIOTestCommon {
     pipeline.run();
   }
 
-  void testWriteWithElasticClientResponseExceptionIsRetried() throws Exception {
+  void testWriteWithClientResponseExceptionIsRetried() throws Exception {
     try (OpenSearchIOTestUtils.AlwaysFailServer srv =
         new OpenSearchIOTestUtils.AlwaysFailServer(0, 500)) {
       int port = srv.getPort();

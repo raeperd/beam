@@ -51,9 +51,9 @@ import org.apache.http.HttpHost;
 import org.apache.http.entity.ContentType;
 import org.apache.http.nio.entity.NStringEntity;
 import org.checkerframework.checker.nullness.qual.Nullable;
-import org.elasticsearch.client.Request;
-import org.elasticsearch.client.Response;
-import org.elasticsearch.client.RestClient;
+import org.opensearch.client.Request;
+import org.opensearch.client.Response;
+import org.opensearch.client.RestClient;
 import org.testcontainers.elasticsearch.ElasticsearchContainer;
 import org.testcontainers.utility.DockerImageName;
 
@@ -360,7 +360,7 @@ class OpenSearchIOTestUtils {
       }
     }
     // insert 1 additional id too long doc. It should trigger
-    // org.elasticsearch.client.ResponseException.
+    // org.opensearch.client.ResponseException.
     if (InjectionMode.INJECT_ONE_ID_TOO_LONG_DOC.equals(injectionMode)) {
       data.add(
           String.format(

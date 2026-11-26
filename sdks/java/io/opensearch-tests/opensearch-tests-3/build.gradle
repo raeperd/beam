@@ -27,16 +27,8 @@ enableJavaPerformanceTesting()
 description = "Apache Beam :: SDKs :: Java :: IO :: OpenSearch-Tests :: 3.x"
 ext.summary = "Tests of OpenSearchIO on OpenSearch 3.x"
 
-def elastic_search_version = "9.0.0"
-
 test {
   maxParallelForks = 1
-}
-
-configurations.testImplementation {
-  resolutionStrategy {
-    force "org.elasticsearch.client:elasticsearch-rest-client:$elastic_search_version"
-  }
 }
 
 dependencies {
@@ -48,7 +40,7 @@ dependencies {
   testImplementation library.java.slf4j_api
   testImplementation library.java.hamcrest
   testImplementation library.java.junit
-  testImplementation "org.elasticsearch.client:elasticsearch-rest-client:$elastic_search_version"
+  testImplementation "org.opensearch.client:opensearch-rest-client:2.19.8"
   testRuntimeOnly library.java.log4j2_api
   testRuntimeOnly library.java.log4j2_core
   testRuntimeOnly library.java.slf4j_jdk14

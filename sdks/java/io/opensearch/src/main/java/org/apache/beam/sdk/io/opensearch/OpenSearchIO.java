@@ -108,13 +108,13 @@ import org.apache.http.nio.conn.ssl.SSLIOSessionStrategy;
 import org.apache.http.nio.entity.NStringEntity;
 import org.apache.http.ssl.SSLContexts;
 import org.checkerframework.checker.nullness.qual.Nullable;
-import org.elasticsearch.client.Request;
-import org.elasticsearch.client.Response;
-import org.elasticsearch.client.ResponseException;
-import org.elasticsearch.client.RestClient;
-import org.elasticsearch.client.RestClientBuilder;
 import org.joda.time.Duration;
 import org.joda.time.Instant;
+import org.opensearch.client.Request;
+import org.opensearch.client.Response;
+import org.opensearch.client.ResponseException;
+import org.opensearch.client.RestClient;
+import org.opensearch.client.RestClientBuilder;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -645,9 +645,9 @@ public class OpenSearchIO {
     }
 
     /**
-     * If set, overwrites the default max retry timeout (30000ms) in the Elastic {@link RestClient}
-     * and the default socket timeout (30000ms) in the {@link RequestConfig} of the Elastic {@link
-     * RestClient}.
+     * If set, overwrites the default max retry timeout (30000ms) in the OpenSearch {@link
+     * RestClient} and the default socket timeout (30000ms) in the {@link RequestConfig} of the
+     * OpenSearch {@link RestClient}.
      *
      * @param socketTimeout the socket and retry timeout in millis.
      * @return a {@link ConnectionConfiguration} describes a connection configuration to OpenSearch.
@@ -659,7 +659,7 @@ public class OpenSearchIO {
 
     /**
      * If set, overwrites the default connect timeout (1000ms) in the {@link RequestConfig} of the
-     * Elastic {@link RestClient}.
+     * OpenSearch {@link RestClient}.
      *
      * @param connectTimeout the socket and retry timeout in millis.
      * @return a {@link ConnectionConfiguration} describes a connection configuration to OpenSearch.
@@ -2573,8 +2573,8 @@ public class OpenSearchIO {
      * Whether to throw runtime exceptions when write (IO) errors occur. Especially useful in
      * streaming pipelines where non-transient IO failures will cause infinite retries. If true, a
      * runtime error will be thrown for any error found by {@link OpenSearchIO#createWriteReport}
-     * and/or java.io.IOException (which is what org.elasticsearch.client.ResponseException based
-     * on) found by in batch flush. If false, a {@link PCollectionTuple} will be returned with tags
+     * and/or java.io.IOException (which is what org.opensearch.client.ResponseException based on)
+     * found by in batch flush. If false, a {@link PCollectionTuple} will be returned with tags
      * {@link Write#SUCCESSFUL_WRITES} and {@link Write#FAILED_WRITES}, each being a {@link
      * PCollection} of {@link Document} representing documents which were written to OpenSearch
      * without errors and those which failed to write due to errors, respectively.
@@ -2860,7 +2860,7 @@ public class OpenSearchIO {
         HttpEntity requestBody =
             new NStringEntity(bulkRequest.toString(), ContentType.APPLICATION_JSON);
 
-        String elasticResponseExceptionMessage = null;
+        String responseExceptionMessage = null;
 
         try {
           Request request = new Request("POST", endPoint);
@@ -2873,7 +2873,7 @@ public class OpenSearchIO {
             if (spec.getThrowWriteErrors()) {
               throw ex;
             } else {
-              elasticResponseExceptionMessage = ex.getMessage();
+              responseExceptionMessage = ex.getMessage();
             }
           } else {
             LOG.error("Caught ES timeout, retrying", ex);
@@ -2881,7 +2881,7 @@ public class OpenSearchIO {
         }
 
         if (spec.getRetryConfiguration() != null
-            && elasticResponseExceptionMessage == null
+            && responseExceptionMessage == null
             && (response == null
                 || responseEntity == null
                 || spec.getRetryConfiguration().getRetryPredicate().test(responseEntity))) {
@@ -2896,7 +2896,7 @@ public class OpenSearchIO {
             if (spec.getThrowWriteErrors()) {
               throw ex;
             } else {
-              elasticResponseExceptionMessage = ex.getMessage();
+              responseExceptionMessage = ex.getMessage();
             }
           }
         }
@@ -2905,11 +2905,11 @@ public class OpenSearchIO {
         // If java.io.IOException was thrown, return all input Documents with
         // withHasError(true)
         // so that they could be caught by FAILED_WRITES tag.
-        if (elasticResponseExceptionMessage != null) {
+        if (responseExceptionMessage != null) {
           String errorJsonMessage =
               String.format(
                   "{\"message\":\"java.io.IOException was thrown in batch flush: %s\"}",
-                  elasticResponseExceptionMessage);
+                  responseExceptionMessage);
 
           responses =
               inputEntries.stream()

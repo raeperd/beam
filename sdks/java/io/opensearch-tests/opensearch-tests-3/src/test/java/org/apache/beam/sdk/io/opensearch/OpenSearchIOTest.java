@@ -31,13 +31,13 @@ import java.net.URL;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import org.apache.beam.sdk.testing.TestPipeline;
-import org.elasticsearch.client.RestClient;
 import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.ExpectedException;
+import org.opensearch.client.RestClient;
 import org.testcontainers.elasticsearch.ElasticsearchContainer;
 
 /** Tests for {@link OpenSearchIO} version 9. */
@@ -313,12 +313,12 @@ public class OpenSearchIOTest implements Serializable {
   @Test
   public void testWriteWithClientResponseException() throws Exception {
     openSearchIOTestCommon.setPipeline(pipeline);
-    openSearchIOTestCommon.testWriteWithElasticClientResponseException();
+    openSearchIOTestCommon.testWriteWithClientResponseException();
   }
 
   @Test
   public void testWriteWithClientResponseExceptionIsRetried() throws Exception {
     openSearchIOTestCommon.setPipeline(pipeline);
-    openSearchIOTestCommon.testWriteWithElasticClientResponseExceptionIsRetried();
+    openSearchIOTestCommon.testWriteWithClientResponseExceptionIsRetried();
   }
 }

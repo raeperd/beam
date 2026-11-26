@@ -26,7 +26,7 @@ import org.apache.beam.sdk.options.Default;
 import org.apache.beam.sdk.options.Description;
 import org.apache.beam.sdk.options.PipelineOptionsFactory;
 import org.apache.beam.sdk.testing.TestPipelineOptions;
-import org.elasticsearch.client.RestClient;
+import org.opensearch.client.RestClient;
 
 /**
  * Manipulates test data used by the {@link OpenSearchIO} integration tests.

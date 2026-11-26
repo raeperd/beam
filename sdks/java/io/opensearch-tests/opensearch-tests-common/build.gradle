@@ -25,8 +25,6 @@ applyJavaNature(
 description = "Apache Beam :: SDKs :: Java :: IO :: OpenSearch-Tests :: Common"
 ext.summary = "Common test classes for OpenSearchIO"
 
-def elastic_search_version = "7.17.22"
-
 dependencies {
   implementation library.java.jackson_core
   implementation library.java.jackson_databind
@@ -41,7 +39,7 @@ dependencies {
   implementation library.java.slf4j_api
   implementation library.java.hamcrest
   implementation library.java.junit
-  implementation "org.elasticsearch.client:elasticsearch-rest-client:$elastic_search_version"
+  implementation "org.opensearch.client:opensearch-rest-client:2.19.8"
   implementation library.java.testcontainers_elasticsearch
 
   runtimeOnly library.java.log4j2_api
