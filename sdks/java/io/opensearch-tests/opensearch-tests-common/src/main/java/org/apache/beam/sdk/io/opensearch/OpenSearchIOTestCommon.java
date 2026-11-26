@@ -15,28 +15,28 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.apache.beam.sdk.io.elasticsearch;
+package org.apache.beam.sdk.io.opensearch;
 
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIO.BoundedElasticsearchSource;
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIO.BulkIO;
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIO.ConnectionConfiguration;
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIO.DocToBulk;
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIO.Read;
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIO.RetryConfiguration.DEFAULT_RETRY_PREDICATE;
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIO.Write;
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIO.getBackendVersion;
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIOTestUtils.FAMOUS_SCIENTISTS;
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIOTestUtils.INVALID_DOCS_IDS;
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIOTestUtils.INVALID_LONG_ID;
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIOTestUtils.NUM_SCIENTISTS;
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIOTestUtils.SCRIPT_SOURCE;
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIOTestUtils.countByMatch;
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIOTestUtils.countByScientistName;
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIOTestUtils.flushAndRefreshAllIndices;
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIOTestUtils.insertTestDocuments;
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIOTestUtils.mapToInputId;
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIOTestUtils.mapToInputIdString;
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIOTestUtils.refreshIndexAndGetCurrentNumDocs;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIO.BoundedOpenSearchSource;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIO.BulkIO;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIO.ConnectionConfiguration;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIO.DocToBulk;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIO.Read;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIO.RetryConfiguration.DEFAULT_RETRY_PREDICATE;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIO.Write;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIO.getBackendVersion;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestUtils.FAMOUS_SCIENTISTS;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestUtils.INVALID_DOCS_IDS;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestUtils.INVALID_LONG_ID;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestUtils.NUM_SCIENTISTS;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestUtils.SCRIPT_SOURCE;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestUtils.countByMatch;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestUtils.countByScientistName;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestUtils.flushAndRefreshAllIndices;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestUtils.insertTestDocuments;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestUtils.mapToInputId;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestUtils.mapToInputIdString;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestUtils.refreshIndexAndGetCurrentNumDocs;
 import static org.apache.beam.sdk.testing.SourceTestUtils.readFromSource;
 import static org.apache.beam.sdk.values.TypeDescriptors.integers;
 import static org.hamcrest.MatcherAssert.assertThat;
@@ -74,12 +74,12 @@ import org.apache.beam.runners.core.NullSideInputReader;
 import org.apache.beam.sdk.PipelineResult.State;
 import org.apache.beam.sdk.coders.StringUtf8Coder;
 import org.apache.beam.sdk.io.BoundedSource;
-import org.apache.beam.sdk.io.elasticsearch.ElasticsearchIO.BulkIO.StatefulBatching;
-import org.apache.beam.sdk.io.elasticsearch.ElasticsearchIO.Document;
-import org.apache.beam.sdk.io.elasticsearch.ElasticsearchIO.DocumentCoder;
-import org.apache.beam.sdk.io.elasticsearch.ElasticsearchIO.RetryConfiguration.DefaultRetryPredicate;
-import org.apache.beam.sdk.io.elasticsearch.ElasticsearchIO.RetryConfiguration.RetryPredicate;
-import org.apache.beam.sdk.io.elasticsearch.ElasticsearchIOTestUtils.InjectionMode;
+import org.apache.beam.sdk.io.opensearch.OpenSearchIO.BulkIO.StatefulBatching;
+import org.apache.beam.sdk.io.opensearch.OpenSearchIO.Document;
+import org.apache.beam.sdk.io.opensearch.OpenSearchIO.DocumentCoder;
+import org.apache.beam.sdk.io.opensearch.OpenSearchIO.RetryConfiguration.DefaultRetryPredicate;
+import org.apache.beam.sdk.io.opensearch.OpenSearchIO.RetryConfiguration.RetryPredicate;
+import org.apache.beam.sdk.io.opensearch.OpenSearchIOTestUtils.InjectionMode;
 import org.apache.beam.sdk.options.PipelineOptions;
 import org.apache.beam.sdk.options.PipelineOptionsFactory;
 import org.apache.beam.sdk.options.ValueProvider;
@@ -126,11 +126,11 @@ import org.junit.rules.ExpectedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Common test class for {@link ElasticsearchIO}. */
+/** Common test class for {@link OpenSearchIO}. */
 @SuppressWarnings("nullness")
-class ElasticsearchIOTestCommon {
+class OpenSearchIOTestCommon {
 
-  private static final Logger LOG = LoggerFactory.getLogger(ElasticsearchIOTestCommon.class);
+  private static final Logger LOG = LoggerFactory.getLogger(OpenSearchIOTestCommon.class);
 
   private static final RetryPredicate CUSTOM_RETRY_PREDICATE = new DefaultRetryPredicate(400);
 
@@ -172,7 +172,7 @@ class ElasticsearchIOTestCommon {
   private TestPipeline pipeline;
   private ExpectedException expectedException;
 
-  ElasticsearchIOTestCommon(
+  OpenSearchIOTestCommon(
       ConnectionConfiguration connectionConfiguration, RestClient restClient, boolean useAsITests) {
     this.connectionConfiguration = connectionConfiguration;
     this.restClient = restClient;
@@ -191,15 +191,15 @@ class ElasticsearchIOTestCommon {
 
   void testSplit(final int desiredBundleSizeBytes) throws Exception {
     if (!useAsITests) {
-      ElasticsearchIOTestUtils.insertTestDocuments(connectionConfiguration, numDocs, restClient);
+      OpenSearchIOTestUtils.insertTestDocuments(connectionConfiguration, numDocs, restClient);
     }
     PipelineOptions options = PipelineOptionsFactory.create();
-    Read read = ElasticsearchIO.read().withConnectionConfiguration(connectionConfiguration);
-    BoundedElasticsearchSource initialSource = new BoundedElasticsearchSource(read, null, null);
+    Read read = OpenSearchIO.read().withConnectionConfiguration(connectionConfiguration);
+    BoundedOpenSearchSource initialSource = new BoundedOpenSearchSource(read, null, null);
     List<? extends BoundedSource<String>> splits =
         initialSource.split(desiredBundleSizeBytes, options);
     SourceTestUtils.assertSourcesEqualReferenceSource(initialSource, splits, options);
-    long indexSize = BoundedElasticsearchSource.estimateIndexSize(connectionConfiguration);
+    long indexSize = BoundedOpenSearchSource.estimateIndexSize(connectionConfiguration);
 
     int expectedNumSources;
     float expectedNumSourcesFloat = (float) indexSize / desiredBundleSizeBytes;
@@ -220,13 +220,13 @@ class ElasticsearchIOTestCommon {
 
   void testSizes() throws Exception {
     if (!useAsITests) {
-      ElasticsearchIOTestUtils.insertTestDocuments(connectionConfiguration, numDocs, restClient);
+      OpenSearchIOTestUtils.insertTestDocuments(connectionConfiguration, numDocs, restClient);
     }
     PipelineOptions options = PipelineOptionsFactory.create();
-    Read read = ElasticsearchIO.read().withConnectionConfiguration(connectionConfiguration);
-    BoundedElasticsearchSource initialSource = new BoundedElasticsearchSource(read, null, null);
-    // can't use equal assert as Elasticsearch indexes never have same size
-    // (due to internal Elasticsearch implementation)
+    Read read = OpenSearchIO.read().withConnectionConfiguration(connectionConfiguration);
+    BoundedOpenSearchSource initialSource = new BoundedOpenSearchSource(read, null, null);
+    // can't use equal assert as OpenSearch indexes never have same size
+    // (due to internal OpenSearch implementation)
     long estimatedSize = initialSource.getEstimatedSizeBytes(options);
     LOG.info("Estimated size: {}", estimatedSize);
     assertThat("Wrong estimated size", estimatedSize, greaterThan(AVERAGE_DOC_SIZE * numDocs));
@@ -234,12 +234,12 @@ class ElasticsearchIOTestCommon {
 
   void testRead() throws Exception {
     if (!useAsITests) {
-      ElasticsearchIOTestUtils.insertTestDocuments(connectionConfiguration, numDocs, restClient);
+      OpenSearchIOTestUtils.insertTestDocuments(connectionConfiguration, numDocs, restClient);
     }
 
     PCollection<String> output =
         pipeline.apply(
-            ElasticsearchIO.read()
+            OpenSearchIO.read()
                 .withConnectionConfiguration(connectionConfiguration)
                 // set to default value, useful just to test parameter passing.
                 .withScrollKeepalive("5m")
@@ -249,15 +249,15 @@ class ElasticsearchIOTestCommon {
     pipeline.run();
   }
 
-  /** Point in Time search is currently available for Elasticsearch version 8+. */
+  /** Point in Time search is currently available for OpenSearch version 8+. */
   void testReadPIT() throws Exception {
     if (!useAsITests) {
-      ElasticsearchIOTestUtils.insertTestDocuments(connectionConfiguration, numDocs, restClient);
+      OpenSearchIOTestUtils.insertTestDocuments(connectionConfiguration, numDocs, restClient);
     }
 
     PCollection<String> output =
         pipeline.apply(
-            ElasticsearchIO.read()
+            OpenSearchIO.read()
                 .withConnectionConfiguration(connectionConfiguration)
                 .withPointInTimeSearch());
     PAssert.thatSingleton(output.apply("Count", Count.globally())).isEqualTo(numDocs);
@@ -280,7 +280,7 @@ class ElasticsearchIOTestCommon {
   private void testReadWithQueryInternal(
       BiFunction<Read, String, Read> queryConfigurer, boolean useScrollAPI) throws IOException {
     if (!useAsITests) {
-      ElasticsearchIOTestUtils.insertTestDocuments(connectionConfiguration, numDocs, restClient);
+      OpenSearchIOTestUtils.insertTestDocuments(connectionConfiguration, numDocs, restClient);
     }
 
     String query =
@@ -294,7 +294,7 @@ class ElasticsearchIOTestCommon {
             + "  }\n"
             + "}";
 
-    Read read = ElasticsearchIO.read().withConnectionConfiguration(connectionConfiguration);
+    Read read = OpenSearchIO.read().withConnectionConfiguration(connectionConfiguration);
 
     read = queryConfigurer.apply(read, query);
 
@@ -310,12 +310,12 @@ class ElasticsearchIOTestCommon {
   /** Test reading metadata by reading back the id of a document after writing it. */
   void testReadWithMetadata() throws Exception {
     if (!useAsITests) {
-      ElasticsearchIOTestUtils.insertTestDocuments(connectionConfiguration, 1, restClient);
+      OpenSearchIOTestUtils.insertTestDocuments(connectionConfiguration, 1, restClient);
     }
 
     PCollection<String> output =
         pipeline.apply(
-            ElasticsearchIO.read()
+            OpenSearchIO.read()
                 .withConnectionConfiguration(connectionConfiguration)
                 .withMetadata());
     PAssert.that(output).satisfies(new ContainsStringCheckerFn("\"_id\":\"0\""));
@@ -323,19 +323,19 @@ class ElasticsearchIOTestCommon {
   }
 
   void testWrite() throws Exception {
-    Write write = ElasticsearchIO.write().withConnectionConfiguration(connectionConfiguration);
+    Write write = OpenSearchIO.write().withConnectionConfiguration(connectionConfiguration);
     executeWriteTest(write);
   }
 
   /** Test that DocToBulk and BulkIO can be constructed and operate independently of Write. */
   void testDocToBulkAndBulkIO() throws Exception {
     DocToBulk docToBulk =
-        ElasticsearchIO.docToBulk().withConnectionConfiguration(connectionConfiguration);
-    BulkIO bulkIO = ElasticsearchIO.bulkIO().withConnectionConfiguration(connectionConfiguration);
+        OpenSearchIO.docToBulk().withConnectionConfiguration(connectionConfiguration);
+    BulkIO bulkIO = OpenSearchIO.bulkIO().withConnectionConfiguration(connectionConfiguration);
 
     List<String> data =
-        ElasticsearchIOTestUtils.createDocuments(
-            numDocs, ElasticsearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
+        OpenSearchIOTestUtils.createDocuments(
+            numDocs, OpenSearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
     pipeline.apply(Create.of(data)).apply(docToBulk).apply(bulkIO);
     pipeline.run();
 
@@ -348,14 +348,13 @@ class ElasticsearchIOTestCommon {
 
   void testWriteStateful() throws Exception {
     Write write =
-        ElasticsearchIO.write()
+        OpenSearchIO.write()
             .withConnectionConfiguration(connectionConfiguration)
             .withUseStatefulBatches(true);
     executeWriteTest(write);
   }
 
-  List<Document> serializeDocs(ElasticsearchIO.Write write, List<String> jsonDocs)
-      throws IOException {
+  List<Document> serializeDocs(OpenSearchIO.Write write, List<String> jsonDocs) throws IOException {
     List<Document> serializedInput = new ArrayList<>();
     for (String doc : jsonDocs) {
       String bulkDoc =
@@ -373,12 +372,12 @@ class ElasticsearchIOTestCommon {
 
   void testWriteWithErrors() throws Exception {
     Write write =
-        ElasticsearchIO.write()
+        OpenSearchIO.write()
             .withConnectionConfiguration(connectionConfiguration)
             .withMaxBatchSize(BATCH_SIZE);
     List<String> input =
-        ElasticsearchIOTestUtils.createDocuments(
-            numDocs, ElasticsearchIOTestUtils.InjectionMode.INJECT_SOME_INVALID_DOCS);
+        OpenSearchIOTestUtils.createDocuments(
+            numDocs, OpenSearchIOTestUtils.InjectionMode.INJECT_SOME_INVALID_DOCS);
 
     expectedException.expect(isA(IOException.class));
     expectedException.expectMessage(
@@ -390,11 +389,11 @@ class ElasticsearchIOTestCommon {
             // and that the message contains their IDs.
             // It also ensures that root reason, root error type,
             // caused by reason and caused by error type are present in message.
-            // To avoid flakiness of the test in case of Elasticsearch error message change,
+            // To avoid flakiness of the test in case of OpenSearch error message change,
             // only "failed to parse" root reason is matched,
             // the other messages are matched using .+
             return message.matches(
-                "(?is).*Error writing to Elasticsearch, some elements could not be inserted"
+                "(?is).*Error writing to OpenSearch, some elements could not be inserted"
                     + ".*Document id .+:.*failed to parse.*\\(.+\\).*Caused by: .+ \\(.+\\).*"
                     + "Document id .+:.*failed to parse.*\\(.+\\).*Caused by: .+ \\(.+\\).*");
           }
@@ -403,21 +402,21 @@ class ElasticsearchIOTestCommon {
     // write bundles size is the runner decision, we cannot force a bundle size,
     // so we test the Writer as a DoFn outside of a runner.
     try (BulkIOBundleFnRunner fnTester = new BulkIOBundleFnRunner(write.getBulkIO())) {
-      // inserts into Elasticsearch
+      // inserts into OpenSearch
       fnTester.processBundle(serializeDocs(write, input));
     }
   }
 
   void testWriteWithErrorsReturned() throws Exception {
     Write write =
-        ElasticsearchIO.write()
+        OpenSearchIO.write()
             .withConnectionConfiguration(connectionConfiguration)
             .withMaxBatchSize(BATCH_SIZE)
             .withThrowWriteErrors(false);
 
     List<String> data =
-        ElasticsearchIOTestUtils.createDocuments(
-            numDocs, ElasticsearchIOTestUtils.InjectionMode.INJECT_SOME_INVALID_DOCS);
+        OpenSearchIOTestUtils.createDocuments(
+            numDocs, OpenSearchIOTestUtils.InjectionMode.INJECT_SOME_INVALID_DOCS);
 
     PCollectionTuple outputs = pipeline.apply(Create.of(data)).apply(write);
     PCollection<Integer> success =
@@ -444,15 +443,15 @@ class ElasticsearchIOTestCommon {
     allowedErrors.add("json_parse_exception");
     allowedErrors.add("document_parsing_exception");
     Write write =
-        ElasticsearchIO.write()
+        OpenSearchIO.write()
             .withConnectionConfiguration(connectionConfiguration)
             .withMaxBatchSize(BATCH_SIZE)
             .withThrowWriteErrors(false)
             .withAllowableResponseErrors(allowedErrors);
 
     List<String> data =
-        ElasticsearchIOTestUtils.createDocuments(
-            numDocs, ElasticsearchIOTestUtils.InjectionMode.INJECT_SOME_INVALID_DOCS);
+        OpenSearchIOTestUtils.createDocuments(
+            numDocs, OpenSearchIOTestUtils.InjectionMode.INJECT_SOME_INVALID_DOCS);
 
     PCollectionTuple outputs = pipeline.apply(Create.of(data)).apply(write);
     PCollection<Integer> success =
@@ -478,7 +477,7 @@ class ElasticsearchIOTestCommon {
 
   void testWriteWithElasticClientResponseException() throws Exception {
     Write write =
-        ElasticsearchIO.write()
+        OpenSearchIO.write()
             .withConnectionConfiguration(connectionConfiguration)
             .withMaxBatchSize(numDocs + 1)
             .withMaxBatchSizeBytes(
@@ -488,8 +487,8 @@ class ElasticsearchIOTestCommon {
             .withUseStatefulBatches(true);
 
     List<String> data =
-        ElasticsearchIOTestUtils.createDocuments(
-            numDocs, ElasticsearchIOTestUtils.InjectionMode.INJECT_ONE_ID_TOO_LONG_DOC);
+        OpenSearchIOTestUtils.createDocuments(
+            numDocs, OpenSearchIOTestUtils.InjectionMode.INJECT_ONE_ID_TOO_LONG_DOC);
 
     PCollectionTuple outputs = pipeline.apply(Create.of(data)).apply(write);
 
@@ -517,14 +516,14 @@ class ElasticsearchIOTestCommon {
   }
 
   void testWriteWithElasticClientResponseExceptionIsRetried() throws Exception {
-    try (ElasticsearchIOTestUtils.AlwaysFailServer srv =
-        new ElasticsearchIOTestUtils.AlwaysFailServer(0, 500)) {
+    try (OpenSearchIOTestUtils.AlwaysFailServer srv =
+        new OpenSearchIOTestUtils.AlwaysFailServer(0, 500)) {
       int port = srv.getPort();
       String[] hosts = {String.format("http://localhost:%d", port)};
       ConnectionConfiguration clientConfig = ConnectionConfiguration.create(hosts);
 
       Write write =
-          ElasticsearchIO.write()
+          OpenSearchIO.write()
               .withConnectionConfiguration(clientConfig)
               .withBackendVersion(8) // Mock server does not return proper version
               .withMaxBatchSize(numDocs + 1)
@@ -532,13 +531,13 @@ class ElasticsearchIOTestCommon {
                   Long.MAX_VALUE) // Max long number to make sure all docs are flushed in one batch.
               .withThrowWriteErrors(false)
               .withRetryConfiguration(
-                  ElasticsearchIO.RetryConfiguration.create(MAX_ATTEMPTS, Duration.millis(35000))
+                  OpenSearchIO.RetryConfiguration.create(MAX_ATTEMPTS, Duration.millis(35000))
                       .withRetryPredicate(CUSTOM_RETRY_PREDICATE))
               .withIdFn(new ExtractValueFn("id"))
               .withUseStatefulBatches(true);
 
       List<String> data =
-          ElasticsearchIOTestUtils.createDocuments(1, InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
+          OpenSearchIOTestUtils.createDocuments(1, InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
 
       PCollectionTuple outputs = pipeline.apply(Create.of(data)).apply(write);
 
@@ -557,8 +556,7 @@ class ElasticsearchIOTestCommon {
       PAssert.that(fail).containsInAnyOrder("0"); // First and only document
 
       // Verify response item contains the corresponding error message.
-      String expectedError =
-          String.format(ElasticsearchIO.BulkIO.RETRY_FAILED_LOG, EXPECTED_RETRIES);
+      String expectedError = String.format(OpenSearchIO.BulkIO.RETRY_FAILED_LOG, EXPECTED_RETRIES);
       PAssert.that(outputs.get(Write.FAILED_WRITES))
           .satisfies(responseItemJsonSubstringValidator(expectedError));
       pipeline.run();
@@ -570,25 +568,25 @@ class ElasticsearchIOTestCommon {
     allowedErrors.add("json_parse_exception");
     allowedErrors.add("document_parsing_exception");
     Write write =
-        ElasticsearchIO.write()
+        OpenSearchIO.write()
             .withConnectionConfiguration(connectionConfiguration)
             .withMaxBatchSize(BATCH_SIZE)
             .withAllowableResponseErrors(allowedErrors);
     List<String> input =
-        ElasticsearchIOTestUtils.createDocuments(
-            numDocs, ElasticsearchIOTestUtils.InjectionMode.INJECT_SOME_INVALID_DOCS);
+        OpenSearchIOTestUtils.createDocuments(
+            numDocs, OpenSearchIOTestUtils.InjectionMode.INJECT_SOME_INVALID_DOCS);
 
     // write bundles size is the runner decision, we cannot force a bundle size,
     // so we test the Writer as a DoFn outside of a runner.
     try (BulkIOBundleFnRunner fnTester = new BulkIOBundleFnRunner(write.getBulkIO())) {
-      // inserts into Elasticsearch
+      // inserts into OpenSearch
       fnTester.processBundle(serializeDocs(write, input));
     }
   }
 
   void testWriteWithMaxBatchSize() throws Exception {
     Write write =
-        ElasticsearchIO.write()
+        OpenSearchIO.write()
             .withConnectionConfiguration(connectionConfiguration)
             .withMaxBatchSize(BATCH_SIZE);
 
@@ -596,8 +594,8 @@ class ElasticsearchIOTestCommon {
     // so we test the Writer as a DoFn outside of a runner.
     try (BulkIOBundleFnRunner fnTester = new BulkIOBundleFnRunner(write.getBulkIO())) {
       List<String> input =
-          ElasticsearchIOTestUtils.createDocuments(
-              numDocs, ElasticsearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
+          OpenSearchIOTestUtils.createDocuments(
+              numDocs, OpenSearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
 
       List<Document> serializedInput = new ArrayList<>();
       for (String doc : input) {
@@ -643,15 +641,15 @@ class ElasticsearchIOTestCommon {
 
   void testWriteWithMaxBatchSizeBytes() throws Exception {
     Write write =
-        ElasticsearchIO.write()
+        OpenSearchIO.write()
             .withConnectionConfiguration(connectionConfiguration)
             .withMaxBatchSizeBytes(BATCH_SIZE_BYTES);
     // write bundles size is the runner decision, we cannot force a bundle size,
     // so we test the Writer as a DoFn outside of a runner.
     try (BulkIOBundleFnRunner fnTester = new BulkIOBundleFnRunner(write.getBulkIO())) {
       List<String> input =
-          ElasticsearchIOTestUtils.createDocuments(
-              numDocs, ElasticsearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
+          OpenSearchIOTestUtils.createDocuments(
+              numDocs, OpenSearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
       List<Document> serializedInput = new ArrayList<>();
       for (String doc : input) {
         String bulkDoc =
@@ -729,12 +727,12 @@ class ElasticsearchIOTestCommon {
    */
   void testWriteWithIdFn() throws Exception {
     List<String> data =
-        ElasticsearchIOTestUtils.createDocuments(
-            numDocs, ElasticsearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
+        OpenSearchIOTestUtils.createDocuments(
+            numDocs, OpenSearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
     pipeline
         .apply(Create.of(data))
         .apply(
-            ElasticsearchIO.write()
+            OpenSearchIO.write()
                 .withConnectionConfiguration(connectionConfiguration)
                 .withIdFn(new ExtractValueFn("scientist")));
     pipeline.run();
@@ -760,12 +758,12 @@ class ElasticsearchIOTestCommon {
     long adjustedNumDocs = docsPerScientist * FAMOUS_SCIENTISTS.length;
 
     List<String> data =
-        ElasticsearchIOTestUtils.createDocuments(
-            adjustedNumDocs, ElasticsearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
+        OpenSearchIOTestUtils.createDocuments(
+            adjustedNumDocs, OpenSearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
     pipeline
         .apply(Create.of(data))
         .apply(
-            ElasticsearchIO.write()
+            OpenSearchIO.write()
                 .withConnectionConfiguration(connectionConfiguration)
                 .withIndexFn(new ExtractValueFn("scientist", disambiguation)));
     pipeline.run();
@@ -812,12 +810,12 @@ class ElasticsearchIOTestCommon {
     long adjustedNumDocs = (numDocs & 1) == 0 ? numDocs : numDocs + 1;
 
     List<String> data =
-        ElasticsearchIOTestUtils.createDocuments(
-            adjustedNumDocs, ElasticsearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
+        OpenSearchIOTestUtils.createDocuments(
+            adjustedNumDocs, OpenSearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
     pipeline
         .apply(Create.of(data))
         .apply(
-            ElasticsearchIO.write()
+            OpenSearchIO.write()
                 .withConnectionConfiguration(connectionConfiguration)
                 .withTypeFn(new Modulo2ValueFn("id")));
     pipeline.run();
@@ -837,8 +835,8 @@ class ElasticsearchIOTestCommon {
   /**
    * Tests that documents are correctly routed when index, type and document ID functions are
    * provided to overwrite the defaults of using the configuration and auto-generation of the
-   * document IDs by Elasticsearch. The scientist name is used for the index, type and document ID.
-   * As a result there should be only a single document in each index/type.
+   * document IDs by OpenSearch. The scientist name is used for the index, type and document ID. As
+   * a result there should be only a single document in each index/type.
    */
   void testWriteWithFullAddressing() throws Exception {
     // Note that tests run in parallel, so without disambiguation multiple tests might be
@@ -848,11 +846,11 @@ class ElasticsearchIOTestCommon {
     int backendVersion = getBackendVersion(restClient);
 
     List<String> data =
-        ElasticsearchIOTestUtils.createDocuments(
-            numDocs, ElasticsearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
+        OpenSearchIOTestUtils.createDocuments(
+            numDocs, OpenSearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
 
     Write write =
-        ElasticsearchIO.write()
+        OpenSearchIO.write()
             .withConnectionConfiguration(connectionConfiguration)
             .withIdFn(new ExtractValueFn("id"))
             .withIndexFn(new ExtractValueFn("scientist", disambiguation));
@@ -876,18 +874,18 @@ class ElasticsearchIOTestCommon {
 
   /**
    * Tests that documents are correctly routed when routingFn function is provided to overwrite the
-   * defaults of using the configuration and auto-generation of the document IDs by Elasticsearch.
-   * The scientist name is used for routing. As a result there should be numDocs/NUM_SCIENTISTS in
-   * each index.
+   * defaults of using the configuration and auto-generation of the document IDs by OpenSearch. The
+   * scientist name is used for routing. As a result there should be numDocs/NUM_SCIENTISTS in each
+   * index.
    */
   void testWriteWithRouting() throws Exception {
     List<String> data =
-        ElasticsearchIOTestUtils.createDocuments(
-            numDocs, ElasticsearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
+        OpenSearchIOTestUtils.createDocuments(
+            numDocs, OpenSearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
     pipeline
         .apply(Create.of(data))
         .apply(
-            ElasticsearchIO.write()
+            OpenSearchIO.write()
                 .withConnectionConfiguration(connectionConfiguration)
                 .withRoutingFn(new ExtractValueFn("scientist")));
     pipeline.run();
@@ -909,7 +907,7 @@ class ElasticsearchIOTestCommon {
    */
   void testWritePartialUpdate() throws Exception {
     if (!useAsITests) {
-      ElasticsearchIOTestUtils.insertTestDocuments(connectionConfiguration, numDocs, restClient);
+      OpenSearchIOTestUtils.insertTestDocuments(connectionConfiguration, numDocs, restClient);
     }
 
     // defensive coding to ensure our initial state is as expected
@@ -926,7 +924,7 @@ class ElasticsearchIOTestCommon {
     pipeline
         .apply(Create.of(data))
         .apply(
-            ElasticsearchIO.write()
+            OpenSearchIO.write()
                 .withConnectionConfiguration(connectionConfiguration)
                 .withIdFn(new ExtractValueFn("id"))
                 .withUsePartialUpdate(true));
@@ -949,8 +947,8 @@ class ElasticsearchIOTestCommon {
 
   void testWriteWithDocVersion() throws Exception {
     List<ObjectNode> jsonData =
-        ElasticsearchIOTestUtils.createJsonDocuments(
-            numDocs, ElasticsearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
+        OpenSearchIOTestUtils.createJsonDocuments(
+            numDocs, OpenSearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
 
     List<String> data = new ArrayList<>();
     for (ObjectNode doc : jsonData) {
@@ -968,7 +966,7 @@ class ElasticsearchIOTestCommon {
             connectionConfiguration, restClient, "my_version", "1", null, KV.of(1, numDocs)));
 
     Write write =
-        ElasticsearchIO.write()
+        OpenSearchIO.write()
             .withConnectionConfiguration(connectionConfiguration)
             .withIdFn(new ExtractValueFn("id"))
             .withDocVersionFn(new ExtractValueFn("my_version"))
@@ -1007,11 +1005,11 @@ class ElasticsearchIOTestCommon {
    */
   void testWriteScriptedUpsert() throws Exception {
     List<String> data =
-        ElasticsearchIOTestUtils.createDocuments(
-            numDocs, ElasticsearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
+        OpenSearchIOTestUtils.createDocuments(
+            numDocs, OpenSearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
 
     Write write =
-        ElasticsearchIO.write()
+        OpenSearchIO.write()
             .withConnectionConfiguration(connectionConfiguration)
             .withIdFn(new ExtractValueFn("id"))
             .withUpsertScript(SCRIPT_SOURCE);
@@ -1054,14 +1052,14 @@ class ElasticsearchIOTestCommon {
 
   void testMaxParallelRequestsPerWindow() throws Exception {
     List<Document> data =
-        ElasticsearchIOTestUtils.createDocuments(
-                numDocs, ElasticsearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS)
+        OpenSearchIOTestUtils.createDocuments(
+                numDocs, OpenSearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS)
             .stream()
             .map(doc -> Document.create().withInputDoc(doc).withTimestamp(Instant.now()))
             .collect(Collectors.toList());
 
     Write write =
-        ElasticsearchIO.write()
+        OpenSearchIO.write()
             .withConnectionConfiguration(connectionConfiguration)
             .withMaxParallelRequestsPerWindow(1);
 
@@ -1085,11 +1083,11 @@ class ElasticsearchIOTestCommon {
 
   void testDocumentCoder() throws Exception {
     List<String> data =
-        ElasticsearchIOTestUtils.createDocuments(numDocs, InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
+        OpenSearchIOTestUtils.createDocuments(numDocs, InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
 
     int randomNum = ThreadLocalRandom.current().nextInt(0, data.size());
     Instant now = Instant.now();
-    Write write = ElasticsearchIO.write().withConnectionConfiguration(connectionConfiguration);
+    Write write = OpenSearchIO.write().withConnectionConfiguration(connectionConfiguration);
     Document expected =
         serializeDocs(write, data)
             .get(randomNum)
@@ -1106,10 +1104,10 @@ class ElasticsearchIOTestCommon {
   }
 
   void testPipelineDone() throws Exception {
-    Write write = ElasticsearchIO.write().withConnectionConfiguration(connectionConfiguration);
+    Write write = OpenSearchIO.write().withConnectionConfiguration(connectionConfiguration);
     List<String> data =
-        ElasticsearchIOTestUtils.createDocuments(
-            numDocs, ElasticsearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
+        OpenSearchIOTestUtils.createDocuments(
+            numDocs, OpenSearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
     pipeline.apply(Create.of(data)).apply(write);
 
     assertEquals(State.DONE, pipeline.run().waitUntilFinish());
@@ -1216,8 +1214,8 @@ class ElasticsearchIOTestCommon {
   }
 
   /**
-   * Test that retries are invoked when Elasticsearch returns a specific error code. We invoke this
-   * by issuing corrupt data and retrying on the `400` error code. Normal behaviour is to retry on
+   * Test that retries are invoked when OpenSearch returns a specific error code. We invoke this by
+   * issuing corrupt data and retrying on the `400` error code. Normal behaviour is to retry on
    * `429` only but that is difficult to simulate reliably. The logger is used to verify expected
    * behavior.
    */
@@ -1226,13 +1224,13 @@ class ElasticsearchIOTestCommon {
     // max attempt is 3, but retry is 2 which excludes 1st attempt when error was identified and
     // retry started.
     expectedException.expectMessage(
-        String.format(ElasticsearchIO.BulkIO.RETRY_FAILED_LOG, EXPECTED_RETRIES));
+        String.format(OpenSearchIO.BulkIO.RETRY_FAILED_LOG, EXPECTED_RETRIES));
 
-    ElasticsearchIO.Write write =
-        ElasticsearchIO.write()
+    OpenSearchIO.Write write =
+        OpenSearchIO.write()
             .withConnectionConfiguration(connectionConfiguration)
             .withRetryConfiguration(
-                ElasticsearchIO.RetryConfiguration.create(MAX_ATTEMPTS, Duration.millis(35000))
+                OpenSearchIO.RetryConfiguration.create(MAX_ATTEMPTS, Duration.millis(35000))
                     .withRetryPredicate(CUSTOM_RETRY_PREDICATE));
     pipeline.apply(Create.of(Arrays.asList(BAD_FORMATTED_DOC))).apply(write);
 
@@ -1241,17 +1239,17 @@ class ElasticsearchIOTestCommon {
 
   void testWriteRetryValidRequest() throws Exception {
     Write write =
-        ElasticsearchIO.write()
+        OpenSearchIO.write()
             .withConnectionConfiguration(connectionConfiguration)
             .withRetryConfiguration(
-                ElasticsearchIO.RetryConfiguration.create(MAX_ATTEMPTS, Duration.millis(35000))
+                OpenSearchIO.RetryConfiguration.create(MAX_ATTEMPTS, Duration.millis(35000))
                     .withRetryPredicate(CUSTOM_RETRY_PREDICATE));
     executeWriteTest(write);
   }
 
   void testWriteAppendOnly() throws Exception {
     Write write =
-        ElasticsearchIO.write()
+        OpenSearchIO.write()
             .withConnectionConfiguration(connectionConfiguration)
             .withIdFn(new ExtractValueFn("id"))
             .withAppendOnly(true);
@@ -1260,7 +1258,7 @@ class ElasticsearchIOTestCommon {
 
   void testWriteAppendOnlyDeleteNotAllowed() throws Exception {
     Write write =
-        ElasticsearchIO.write()
+        OpenSearchIO.write()
             .withConnectionConfiguration(connectionConfiguration)
             .withIdFn(new ExtractValueFn("id"))
             .withAppendOnly(true)
@@ -1268,10 +1266,10 @@ class ElasticsearchIOTestCommon {
     executeWriteTest(write);
   }
 
-  private void executeWriteTest(ElasticsearchIO.Write write) throws Exception {
+  private void executeWriteTest(OpenSearchIO.Write write) throws Exception {
     List<String> data =
-        ElasticsearchIOTestUtils.createDocuments(
-            numDocs, ElasticsearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
+        OpenSearchIOTestUtils.createDocuments(
+            numDocs, OpenSearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
     pipeline.apply(Create.of(data)).apply(write);
     pipeline.run();
 
@@ -1283,13 +1281,13 @@ class ElasticsearchIOTestCommon {
   }
 
   /**
-   * Tests deletion of documents from Elasticsearch index. Documents with odd integer as id are
-   * deleted and those with even integer are partially updated. Documents to be deleted needs to
-   * have criteria within the fields of the document.
+   * Tests deletion of documents from OpenSearch index. Documents with odd integer as id are deleted
+   * and those with even integer are partially updated. Documents to be deleted needs to have
+   * criteria within the fields of the document.
    */
   void testWriteWithIsDeletedFnWithPartialUpdates() throws Exception {
     if (!useAsITests) {
-      ElasticsearchIOTestUtils.insertTestDocuments(connectionConfiguration, numDocs, restClient);
+      OpenSearchIOTestUtils.insertTestDocuments(connectionConfiguration, numDocs, restClient);
     }
 
     long currentNumDocs = refreshIndexAndGetCurrentNumDocs(connectionConfiguration, restClient);
@@ -1305,7 +1303,7 @@ class ElasticsearchIOTestCommon {
     pipeline
         .apply(Create.of(data))
         .apply(
-            ElasticsearchIO.write()
+            OpenSearchIO.write()
                 .withConnectionConfiguration(connectionConfiguration)
                 .withIdFn(new ExtractValueFn("id"))
                 .withUsePartialUpdate(true)
@@ -1325,12 +1323,12 @@ class ElasticsearchIOTestCommon {
   }
 
   /**
-   * Tests deletion of documents from Elasticsearch index. Documents with odd integer as id are
+   * Tests deletion of documents from OpenSearch index. Documents with odd integer as id are
    * deleted. Documents to be deleted needs to have criteria within the fields of the document.
    */
   void testWriteWithIsDeletedFnWithoutPartialUpdate() throws Exception {
     if (!useAsITests) {
-      ElasticsearchIOTestUtils.insertTestDocuments(connectionConfiguration, numDocs, restClient);
+      OpenSearchIOTestUtils.insertTestDocuments(connectionConfiguration, numDocs, restClient);
     }
 
     long currentNumDocs = refreshIndexAndGetCurrentNumDocs(connectionConfiguration, restClient);
@@ -1348,7 +1346,7 @@ class ElasticsearchIOTestCommon {
     pipeline
         .apply(Create.of(data))
         .apply(
-            ElasticsearchIO.write()
+            OpenSearchIO.write()
                 .withConnectionConfiguration(connectionConfiguration)
                 .withIdFn(new ExtractValueFn("id"))
                 .withIsDeleteFn(doc -> doc.get("is_deleted").asBoolean()));
@@ -1380,8 +1378,8 @@ class ElasticsearchIOTestCommon {
 
   void testWriteWindowPreservation() throws IOException {
     List<String> data =
-        ElasticsearchIOTestUtils.createDocuments(
-            numDocs, ElasticsearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
+        OpenSearchIOTestUtils.createDocuments(
+            numDocs, OpenSearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
 
     int step = 1;
     int windowSize = 5;
@@ -1400,7 +1398,7 @@ class ElasticsearchIOTestCommon {
     TestStream<String> docs = docsBuilder.advanceWatermarkToInfinity();
 
     Write write =
-        ElasticsearchIO.write()
+        OpenSearchIO.write()
             .withConnectionConfiguration(connectionConfiguration)
             .withUseStatefulBatches(true)
             // Ensure that max batch will be hit before all buffered elements from
@@ -1468,7 +1466,7 @@ class ElasticsearchIOTestCommon {
   /**
    * Runs {@link BulkIO.BulkIOBundleFn} in-process, in the global window. Bundle size is the
    * runner's decision, so the write tests drive the fn outside of a runner to control where a
-   * bundle ends and to check Elasticsearch between elements of the same bundle.
+   * bundle ends and to check OpenSearch between elements of the same bundle.
    */
   private static class BulkIOBundleFnRunner implements AutoCloseable {
     private final DoFnInvoker<Document, Document> invoker;
@@ -1487,7 +1485,7 @@ class ElasticsearchIOTestCommon {
               new WindowedValueMultiReceiver() {
                 @Override
                 public <T> void output(TupleTag<T> tag, WindowedValue<T> output) {
-                  // The tests check what was written to Elasticsearch, not the fn's output.
+                  // The tests check what was written to OpenSearch, not the fn's output.
                 }
               },
               new TupleTag<>(),

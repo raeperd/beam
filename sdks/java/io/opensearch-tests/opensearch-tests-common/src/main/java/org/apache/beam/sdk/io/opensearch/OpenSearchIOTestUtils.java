@@ -15,13 +15,13 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.apache.beam.sdk.io.elasticsearch;
+package org.apache.beam.sdk.io.opensearch;
 
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIO.ConnectionConfiguration;
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIO.getBackendVersion;
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIO.parseResponse;
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIOTestCommon.ES_TYPE;
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIOTestCommon.getEsIndex;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIO.ConnectionConfiguration;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIO.getBackendVersion;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIO.parseResponse;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestCommon.ES_TYPE;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestCommon.getEsIndex;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -43,7 +43,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import org.apache.beam.sdk.io.elasticsearch.ElasticsearchIO.Document;
+import org.apache.beam.sdk.io.opensearch.OpenSearchIO.Document;
 import org.apache.beam.sdk.transforms.SimpleFunction;
 import org.apache.beam.sdk.values.KV;
 import org.apache.http.HttpEntity;
@@ -57,11 +57,11 @@ import org.elasticsearch.client.RestClient;
 import org.testcontainers.elasticsearch.ElasticsearchContainer;
 import org.testcontainers.utility.DockerImageName;
 
-/** Test utilities to use with {@link ElasticsearchIO}. */
+/** Test utilities to use with {@link OpenSearchIO}. */
 @SuppressWarnings("nullness")
-class ElasticsearchIOTestUtils {
-  static final int ELASTICSEARCH_DEFAULT_PORT = 9200;
-  static final String ELASTICSEARCH_PASSWORD = "superSecure";
+class OpenSearchIOTestUtils {
+  static final int OPENSEARCH_DEFAULT_PORT = 9200;
+  static final String OPENSEARCH_PASSWORD = "superSecure";
   static final String ELASTIC_UNAME = "elastic";
   static final Set<Integer> INVALID_DOCS_IDS = new HashSet<>(Arrays.asList(6, 7));
   static final String INVALID_LONG_ID = new String(new char[513]).replace('\0', '2');
@@ -200,7 +200,7 @@ class ElasticsearchIOTestUtils {
     restClient.performRequest(request);
   }
 
-  /** Inserts the given number of test documents into Elasticsearch. */
+  /** Inserts the given number of test documents into OpenSearch. */
   static void insertTestDocuments(
       ConnectionConfiguration connectionConfiguration, List<String> data, RestClient restClient)
       throws IOException {
@@ -222,17 +222,17 @@ class ElasticsearchIOTestUtils {
     Request request = new Request("POST", endPoint);
     request.setEntity(requestBody);
     Response response = restClient.performRequest(request);
-    ElasticsearchIO.createWriteReport(response.getEntity(), Collections.emptySet(), true);
+    OpenSearchIO.createWriteReport(response.getEntity(), Collections.emptySet(), true);
     flushAndRefreshAllIndices(restClient);
   }
 
-  /** Inserts the given number of test documents into Elasticsearch. */
+  /** Inserts the given number of test documents into OpenSearch. */
   static void insertTestDocuments(
       ConnectionConfiguration connectionConfiguration, long numDocs, RestClient restClient)
       throws IOException {
     List<String> data =
-        ElasticsearchIOTestUtils.createDocuments(
-            numDocs, ElasticsearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
+        OpenSearchIOTestUtils.createDocuments(
+            numDocs, OpenSearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
     insertTestDocuments(connectionConfiguration, data, restClient);
   }
 
@@ -250,7 +250,7 @@ class ElasticsearchIOTestUtils {
    * @param connectionConfiguration providing the index and type
    * @param restClient To use for issuing queries
    * @return The number of docs in the index
-   * @throws IOException On error communicating with Elasticsearch
+   * @throws IOException On error communicating with OpenSearch
    */
   static long refreshIndexAndGetCurrentNumDocs(
       ConnectionConfiguration connectionConfiguration, RestClient restClient) throws IOException {
@@ -270,7 +270,7 @@ class ElasticsearchIOTestUtils {
    * @param restClient To use for issuing queries
    * @param urlParams Optional key/value pairs describing URL params for ES APIs
    * @return The number of docs in the index
-   * @throws IOException On error communicating with Elasticsearch
+   * @throws IOException On error communicating with OpenSearch
    */
   static long refreshIndexAndGetCurrentNumDocs(
       ConnectionConfiguration connectionConfiguration,
@@ -294,11 +294,11 @@ class ElasticsearchIOTestUtils {
    * Forces a refresh of the given index to make recently inserted documents available for search.
    *
    * @param restClient To use for issuing queries
-   * @param index The Elasticsearch index
-   * @param type The Elasticsearch type
+   * @param index The OpenSearch index
+   * @param type The OpenSearch type
    * @param urlParams Optional key/value pairs describing URL params for ES APIs
    * @return The number of docs in the index
-   * @throws IOException On error communicating with Elasticsearch
+   * @throws IOException On error communicating with OpenSearch
    */
   static long refreshIndexAndGetCurrentNumDocs(
       RestClient restClient,
@@ -317,7 +317,7 @@ class ElasticsearchIOTestUtils {
         request.addParameters(urlParams);
       }
       Response response = restClient.performRequest(request);
-      JsonNode searchResult = ElasticsearchIO.parseResponse(response.getEntity());
+      JsonNode searchResult = OpenSearchIO.parseResponse(response.getEntity());
       if (backendVersion >= 7) {
         result = searchResult.path("hits").path("total").path("value").asLong();
       } else {
@@ -389,7 +389,7 @@ class ElasticsearchIOTestUtils {
    * @param scientistName The scientist to query for
    * @param urlParams Optional key/value pairs describing URL params for ES APIs
    * @return The count of documents found
-   * @throws IOException On error talking to Elasticsearch
+   * @throws IOException On error talking to OpenSearch
    */
   static int countByScientistName(
       ConnectionConfiguration connectionConfiguration,
@@ -404,8 +404,8 @@ class ElasticsearchIOTestUtils {
   /**
    * Creates a _search API path depending on ConnectionConfiguration and url params.
    *
-   * @param index Optional Elasticsearch index
-   * @param type Optional Elasticsearch type
+   * @param index Optional OpenSearch index
+   * @param type Optional OpenSearch type
    * @return The _search endpoint for the provided settings.
    */
   static String generateSearchPath(@Nullable String index, @Nullable String type) {
@@ -443,7 +443,7 @@ class ElasticsearchIOTestUtils {
    * @param urlParams Optional key/value pairs describing URL params for ES APIs
    * @param versionNumberCountPair Optional pair of [version_number, expected_num_doc_with_version]
    * @return The count of documents in the search result
-   * @throws IOException On error communicating with Elasticsearch
+   * @throws IOException On error communicating with OpenSearch
    */
   static int countByMatch(
       ConnectionConfiguration connectionConfiguration,
@@ -508,7 +508,7 @@ class ElasticsearchIOTestUtils {
     return RestClient.builder(
             new HttpHost(
                 container.getContainerIpAddress(),
-                container.getMappedPort(ELASTICSEARCH_DEFAULT_PORT),
+                container.getMappedPort(OPENSEARCH_DEFAULT_PORT),
                 "http"))
         .setCompressionEnabled(isCompressionEnabled)
         .build();

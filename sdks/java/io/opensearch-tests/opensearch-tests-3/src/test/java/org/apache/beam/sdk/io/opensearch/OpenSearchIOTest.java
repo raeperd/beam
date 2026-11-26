@@ -15,15 +15,15 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package org.apache.beam.sdk.io.elasticsearch;
+package org.apache.beam.sdk.io.opensearch;
 
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIO.ConnectionConfiguration;
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIOTestCommon.getEsIndex;
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIOTestUtils.createConnectionConfig;
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIOTestUtils.createIndex;
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIOTestUtils.createTestContainer;
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIOTestUtils.deleteIndex;
-import static org.apache.beam.sdk.io.elasticsearch.ElasticsearchIOTestUtils.setDefaultTemplate;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIO.ConnectionConfiguration;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestCommon.getEsIndex;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestUtils.createConnectionConfig;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestUtils.createIndex;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestUtils.createTestContainer;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestUtils.deleteIndex;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestUtils.setDefaultTemplate;
 
 import java.io.IOException;
 import java.io.Serializable;
@@ -40,10 +40,10 @@ import org.junit.Test;
 import org.junit.rules.ExpectedException;
 import org.testcontainers.elasticsearch.ElasticsearchContainer;
 
-/** Tests for {@link ElasticsearchIO} version 9. */
-public class ElasticsearchIOTest implements Serializable {
+/** Tests for {@link OpenSearchIO} version 9. */
+public class OpenSearchIOTest implements Serializable {
 
-  private ElasticsearchIOTestCommon elasticsearchIOTestCommon;
+  private OpenSearchIOTestCommon openSearchIOTestCommon;
   private ConnectionConfiguration connectionConfiguration;
   private static ElasticsearchContainer container;
   private static RestClient client;
@@ -51,12 +51,12 @@ public class ElasticsearchIOTest implements Serializable {
 
   @BeforeClass
   public static void beforeClass() throws IOException {
-    // Create the elasticsearch container.
+    // Create the opensearch container.
     container = createTestContainer(IMAGE_TAG);
 
     // Start the container. This step might take some time...
     container.start();
-    client = ElasticsearchIOTestUtils.clientFromContainer(container, true);
+    client = OpenSearchIOTestUtils.clientFromContainer(container, true);
     setDefaultTemplate(client);
   }
 
@@ -70,8 +70,7 @@ public class ElasticsearchIOTest implements Serializable {
   public void setup() throws IOException {
     if (connectionConfiguration == null) {
       connectionConfiguration = createConnectionConfig(client).builder().setType(null).build();
-      elasticsearchIOTestCommon =
-          new ElasticsearchIOTestCommon(connectionConfiguration, client, false);
+      openSearchIOTestCommon = new OpenSearchIOTestCommon(connectionConfiguration, client, false);
 
       deleteIndex(client, getEsIndex());
     }
@@ -83,243 +82,243 @@ public class ElasticsearchIOTest implements Serializable {
   public void testSizes() throws Exception {
     // need to create the index using the helper method (not create it at first insertion)
     // for the indexSettings() to be run
-    createIndex(elasticsearchIOTestCommon.restClient, getEsIndex());
-    elasticsearchIOTestCommon.testSizes();
+    createIndex(openSearchIOTestCommon.restClient, getEsIndex());
+    openSearchIOTestCommon.testSizes();
   }
 
   @Test
   public void testSizesWithAlias() throws Exception {
     // need to create the index using the helper method (not create it at first insertion)
     // for the indexSettings() to be run
-    createIndex(elasticsearchIOTestCommon.restClient, getEsIndex(), true);
-    elasticsearchIOTestCommon.testSizes();
+    createIndex(openSearchIOTestCommon.restClient, getEsIndex(), true);
+    openSearchIOTestCommon.testSizes();
   }
 
   @Test
   public void testRead() throws Exception {
     // need to create the index using the helper method (not create it at first insertion)
     // for the indexSettings() to be run
-    createIndex(elasticsearchIOTestCommon.restClient, getEsIndex());
-    elasticsearchIOTestCommon.setPipeline(pipeline);
-    elasticsearchIOTestCommon.testRead();
+    createIndex(openSearchIOTestCommon.restClient, getEsIndex());
+    openSearchIOTestCommon.setPipeline(pipeline);
+    openSearchIOTestCommon.testRead();
   }
 
   @Test
   public void testReadPIT() throws Exception {
     // need to create the index using the helper method (not create it at first insertion)
     // for the indexSettings() to be run
-    createIndex(elasticsearchIOTestCommon.restClient, getEsIndex());
-    elasticsearchIOTestCommon.setPipeline(pipeline);
-    elasticsearchIOTestCommon.testReadPIT();
+    createIndex(openSearchIOTestCommon.restClient, getEsIndex());
+    openSearchIOTestCommon.setPipeline(pipeline);
+    openSearchIOTestCommon.testReadPIT();
   }
 
   @Test
   public void testReadWithQueryString() throws Exception {
     // need to create the index using the helper method (not create it at first insertion)
     // for the indexSettings() to be run
-    createIndex(elasticsearchIOTestCommon.restClient, getEsIndex());
-    elasticsearchIOTestCommon.setPipeline(pipeline);
-    elasticsearchIOTestCommon.testReadWithQueryString();
+    createIndex(openSearchIOTestCommon.restClient, getEsIndex());
+    openSearchIOTestCommon.setPipeline(pipeline);
+    openSearchIOTestCommon.testReadWithQueryString();
   }
 
   @Test
   public void testReadWithQueryStringAndPIT() throws Exception {
     // need to create the index using the helper method (not create it at first insertion)
     // for the indexSettings() to be run
-    createIndex(elasticsearchIOTestCommon.restClient, getEsIndex());
-    elasticsearchIOTestCommon.setPipeline(pipeline);
-    elasticsearchIOTestCommon.testReadWithQueryAndPIT();
+    createIndex(openSearchIOTestCommon.restClient, getEsIndex());
+    openSearchIOTestCommon.setPipeline(pipeline);
+    openSearchIOTestCommon.testReadWithQueryAndPIT();
   }
 
   @Test
   public void testReadWithQueryValueProvider() throws Exception {
     // need to create the index using the helper method (not create it at first insertion)
     // for the indexSettings() to be run
-    createIndex(elasticsearchIOTestCommon.restClient, getEsIndex());
-    elasticsearchIOTestCommon.setPipeline(pipeline);
-    elasticsearchIOTestCommon.testReadWithQueryValueProvider();
+    createIndex(openSearchIOTestCommon.restClient, getEsIndex());
+    openSearchIOTestCommon.setPipeline(pipeline);
+    openSearchIOTestCommon.testReadWithQueryValueProvider();
   }
 
   @Test
   public void testWrite() throws Exception {
-    elasticsearchIOTestCommon.setPipeline(pipeline);
-    elasticsearchIOTestCommon.testWrite();
+    openSearchIOTestCommon.setPipeline(pipeline);
+    openSearchIOTestCommon.testWrite();
   }
 
   @Rule public ExpectedException expectedException = ExpectedException.none();
 
   @Test
   public void testWriteWithErrors() throws Exception {
-    elasticsearchIOTestCommon.setExpectedException(expectedException);
-    elasticsearchIOTestCommon.testWriteWithErrors();
+    openSearchIOTestCommon.setExpectedException(expectedException);
+    openSearchIOTestCommon.testWriteWithErrors();
   }
 
   @Test
   public void testWriteWithErrorsReturned() throws Exception {
-    elasticsearchIOTestCommon.setPipeline(pipeline);
-    elasticsearchIOTestCommon.testWriteWithErrorsReturned();
+    openSearchIOTestCommon.setPipeline(pipeline);
+    openSearchIOTestCommon.testWriteWithErrorsReturned();
   }
 
   @Test
   public void testWriteWithErrorsReturnedAllowedErrors() throws Exception {
-    elasticsearchIOTestCommon.setPipeline(pipeline);
-    elasticsearchIOTestCommon.testWriteWithErrorsReturnedAllowedErrors();
+    openSearchIOTestCommon.setPipeline(pipeline);
+    openSearchIOTestCommon.testWriteWithErrorsReturnedAllowedErrors();
   }
 
   @Test
   public void testWriteWithMaxBatchSize() throws Exception {
-    elasticsearchIOTestCommon.testWriteWithMaxBatchSize();
+    openSearchIOTestCommon.testWriteWithMaxBatchSize();
   }
 
   @Test
   public void testWriteWithMaxBatchSizeBytes() throws Exception {
-    elasticsearchIOTestCommon.testWriteWithMaxBatchSizeBytes();
+    openSearchIOTestCommon.testWriteWithMaxBatchSizeBytes();
   }
 
   @Test
   public void testSplit() throws Exception {
     // need to create the index using the helper method (not create it at first insertion)
     // for the indexSettings() to be run
-    createIndex(elasticsearchIOTestCommon.restClient, getEsIndex());
-    elasticsearchIOTestCommon.testSplit(2_000);
+    createIndex(openSearchIOTestCommon.restClient, getEsIndex());
+    openSearchIOTestCommon.testSplit(2_000);
   }
 
   @Test
   public void testWriteWithIdFn() throws Exception {
-    elasticsearchIOTestCommon.setPipeline(pipeline);
-    elasticsearchIOTestCommon.testWriteWithIdFn();
+    openSearchIOTestCommon.setPipeline(pipeline);
+    openSearchIOTestCommon.testWriteWithIdFn();
   }
 
   @Test
   public void testWriteWithIndexFn() throws Exception {
-    elasticsearchIOTestCommon.setPipeline(pipeline);
-    elasticsearchIOTestCommon.testWriteWithIndexFn();
+    openSearchIOTestCommon.setPipeline(pipeline);
+    openSearchIOTestCommon.testWriteWithIndexFn();
   }
 
   @Test
   public void testWriteFullAddressing() throws Exception {
-    elasticsearchIOTestCommon.setPipeline(pipeline);
-    elasticsearchIOTestCommon.testWriteWithFullAddressing();
+    openSearchIOTestCommon.setPipeline(pipeline);
+    openSearchIOTestCommon.testWriteWithFullAddressing();
   }
 
   @Test
   public void testWritePartialUpdate() throws Exception {
-    elasticsearchIOTestCommon.setPipeline(pipeline);
-    elasticsearchIOTestCommon.testWritePartialUpdate();
+    openSearchIOTestCommon.setPipeline(pipeline);
+    openSearchIOTestCommon.testWritePartialUpdate();
   }
 
   @Test
   public void testWriteAppendOnly() throws Exception {
-    elasticsearchIOTestCommon.setPipeline(pipeline);
-    elasticsearchIOTestCommon.testWriteAppendOnly();
+    openSearchIOTestCommon.setPipeline(pipeline);
+    openSearchIOTestCommon.testWriteAppendOnly();
   }
 
   @Test(expected = Exception.class)
   public void testWriteAppendOnlyDeleteNotAllowed() throws Exception {
-    elasticsearchIOTestCommon.setPipeline(pipeline);
-    elasticsearchIOTestCommon.testWriteAppendOnlyDeleteNotAllowed();
+    openSearchIOTestCommon.setPipeline(pipeline);
+    openSearchIOTestCommon.testWriteAppendOnlyDeleteNotAllowed();
   }
 
   @Test
   public void testWriteWithAllowableErrors() throws Exception {
-    elasticsearchIOTestCommon.testWriteWithAllowedErrors();
+    openSearchIOTestCommon.testWriteWithAllowedErrors();
   }
 
   @Test
   public void testWriteWithRouting() throws Exception {
-    elasticsearchIOTestCommon.setPipeline(pipeline);
-    elasticsearchIOTestCommon.testWriteWithRouting();
+    openSearchIOTestCommon.setPipeline(pipeline);
+    openSearchIOTestCommon.testWriteWithRouting();
   }
 
   @Test
   public void testWriteScriptedUpsert() throws Exception {
-    elasticsearchIOTestCommon.setPipeline(pipeline);
-    elasticsearchIOTestCommon.testWriteScriptedUpsert();
+    openSearchIOTestCommon.setPipeline(pipeline);
+    openSearchIOTestCommon.testWriteScriptedUpsert();
   }
 
   @Test
   public void testWriteWithDocVersion() throws Exception {
-    elasticsearchIOTestCommon.setPipeline(pipeline);
-    elasticsearchIOTestCommon.testWriteWithDocVersion();
+    openSearchIOTestCommon.setPipeline(pipeline);
+    openSearchIOTestCommon.testWriteWithDocVersion();
   }
 
   @Test
   public void testMaxParallelRequestsPerWindow() throws Exception {
-    elasticsearchIOTestCommon.setPipeline(pipeline);
-    elasticsearchIOTestCommon.testMaxParallelRequestsPerWindow();
+    openSearchIOTestCommon.setPipeline(pipeline);
+    openSearchIOTestCommon.testMaxParallelRequestsPerWindow();
   }
 
   @Test
   public void testReadWithMetadata() throws Exception {
-    elasticsearchIOTestCommon.setPipeline(pipeline);
-    elasticsearchIOTestCommon.testReadWithMetadata();
+    openSearchIOTestCommon.setPipeline(pipeline);
+    openSearchIOTestCommon.testReadWithMetadata();
   }
 
   @Test
   public void testDefaultRetryPredicate() throws IOException {
-    elasticsearchIOTestCommon.testDefaultRetryPredicate(client);
+    openSearchIOTestCommon.testDefaultRetryPredicate(client);
   }
 
   @Test
   public void testWriteRetry() throws Throwable {
-    elasticsearchIOTestCommon.setExpectedException(expectedException);
-    elasticsearchIOTestCommon.setPipeline(pipeline);
-    elasticsearchIOTestCommon.testWriteRetry();
+    openSearchIOTestCommon.setExpectedException(expectedException);
+    openSearchIOTestCommon.setPipeline(pipeline);
+    openSearchIOTestCommon.testWriteRetry();
   }
 
   @Test
   public void testWriteRetryValidRequest() throws Throwable {
-    elasticsearchIOTestCommon.setPipeline(pipeline);
-    elasticsearchIOTestCommon.testWriteRetryValidRequest();
+    openSearchIOTestCommon.setPipeline(pipeline);
+    openSearchIOTestCommon.testWriteRetryValidRequest();
   }
 
   @Test
   public void testWriteWithIsDeleteFn() throws Exception {
-    elasticsearchIOTestCommon.setPipeline(pipeline);
-    elasticsearchIOTestCommon.testWriteWithIsDeletedFnWithPartialUpdates();
-    elasticsearchIOTestCommon.testWriteWithIsDeletedFnWithoutPartialUpdate();
+    openSearchIOTestCommon.setPipeline(pipeline);
+    openSearchIOTestCommon.testWriteWithIsDeletedFnWithPartialUpdates();
+    openSearchIOTestCommon.testWriteWithIsDeletedFnWithoutPartialUpdate();
   }
 
   @Test
   public void testDocToBulkAndBulkIO() throws Exception {
-    elasticsearchIOTestCommon.setPipeline(pipeline);
-    elasticsearchIOTestCommon.testDocToBulkAndBulkIO();
+    openSearchIOTestCommon.setPipeline(pipeline);
+    openSearchIOTestCommon.testDocToBulkAndBulkIO();
   }
 
   @Test
   public void testDocumentCoder() throws Exception {
-    elasticsearchIOTestCommon.testDocumentCoder();
+    openSearchIOTestCommon.testDocumentCoder();
   }
 
   @Test
   public void testPDone() throws Exception {
-    elasticsearchIOTestCommon.setPipeline(pipeline);
-    elasticsearchIOTestCommon.testPipelineDone();
+    openSearchIOTestCommon.setPipeline(pipeline);
+    openSearchIOTestCommon.testPipelineDone();
   }
 
   @Test
   public void testValidSSLAndUsernameConfiguration() throws Exception {
     URL fileUrl = getClass().getClassLoader().getResource("clientkeystore");
     Path filePath = Paths.get(fileUrl.toURI());
-    elasticsearchIOTestCommon.testValidSSLAndUsernameConfiguration(
+    openSearchIOTestCommon.testValidSSLAndUsernameConfiguration(
         filePath.toAbsolutePath().toString());
   }
 
   @Test
   public void testWriteWindowPreservation() throws Exception {
-    elasticsearchIOTestCommon.setPipeline(pipeline);
-    elasticsearchIOTestCommon.testWriteWindowPreservation();
+    openSearchIOTestCommon.setPipeline(pipeline);
+    openSearchIOTestCommon.testWriteWindowPreservation();
   }
 
   @Test
   public void testWriteWithClientResponseException() throws Exception {
-    elasticsearchIOTestCommon.setPipeline(pipeline);
-    elasticsearchIOTestCommon.testWriteWithElasticClientResponseException();
+    openSearchIOTestCommon.setPipeline(pipeline);
+    openSearchIOTestCommon.testWriteWithElasticClientResponseException();
   }
 
   @Test
   public void testWriteWithClientResponseExceptionIsRetried() throws Exception {
-    elasticsearchIOTestCommon.setPipeline(pipeline);
-    elasticsearchIOTestCommon.testWriteWithElasticClientResponseExceptionIsRetried();
+    openSearchIOTestCommon.setPipeline(pipeline);
+    openSearchIOTestCommon.testWriteWithElasticClientResponseExceptionIsRetried();
   }
 }

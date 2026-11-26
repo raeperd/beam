@@ -17,10 +17,10 @@
  */
 
 plugins { id 'org.apache.beam.module' }
-applyJavaNature( automaticModuleName: 'org.apache.beam.sdk.io.elasticsearch')
+applyJavaNature( automaticModuleName: 'org.apache.beam.sdk.io.opensearch')
 
-description = "Apache Beam :: SDKs :: Java :: IO :: Elasticsearch"
-ext.summary = "IO to read and write on Elasticsearch"
+description = "Apache Beam :: SDKs :: Java :: IO :: OpenSearch"
+ext.summary = "IO to read and write on OpenSearch"
 
 dependencies {
   implementation library.java.vendored_guava_32_1_2_jre

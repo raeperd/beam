@@ -15,5 +15,5 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-/** Common test utilities for Elasticsearch. */
-package org.apache.beam.sdk.io.elasticsearch;
+/** Common test utilities for OpenSearch. */
+package org.apache.beam.sdk.io.opensearch;

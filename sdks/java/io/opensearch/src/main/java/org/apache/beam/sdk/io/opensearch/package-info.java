@@ -15,5 +15,5 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-/** Transforms for reading and writing from Elasticsearch. */
-package org.apache.beam.sdk.io.elasticsearch;
+/** Transforms for reading and writing from OpenSearch. */
+package org.apache.beam.sdk.io.opensearch;

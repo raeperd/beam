@@ -19,13 +19,13 @@
 plugins { id 'org.apache.beam.module' }
 applyJavaNature(
     publish: false,
-    archivesBaseName: 'beam-sdks-java-io-elasticsearch-tests-9'
+    archivesBaseName: 'beam-sdks-java-io-opensearch-tests-3'
 )
 provideIntegrationTestingDependencies()
 enableJavaPerformanceTesting()
 
-description = "Apache Beam :: SDKs :: Java :: IO :: Elasticsearch-Tests :: 9.x"
-ext.summary = "Tests of ElasticsearchIO on Elasticsearch 9.x"
+description = "Apache Beam :: SDKs :: Java :: IO :: OpenSearch-Tests :: 3.x"
+ext.summary = "Tests of OpenSearchIO on OpenSearch 3.x"
 
 def elastic_search_version = "9.0.0"
 
@@ -40,11 +40,11 @@ configurations.testImplementation {
 }
 
 dependencies {
-  testImplementation project(path: ":sdks:java:io:elasticsearch-tests:elasticsearch-tests-common")
+  testImplementation project(path: ":sdks:java:io:opensearch-tests:opensearch-tests-common")
   testImplementation library.java.testcontainers_elasticsearch
 
   testImplementation project(path: ":sdks:java:core", configuration: "shadow")
-  testImplementation project(":sdks:java:io:elasticsearch")
+  testImplementation project(":sdks:java:io:opensearch")
   testImplementation library.java.slf4j_api
   testImplementation library.java.hamcrest
   testImplementation library.java.junit
