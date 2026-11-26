@@ -2057,6 +2057,12 @@ public class OpenSearchIO {
       return this;
     }
 
+    /** Refer to {@link BulkIO#withGrpcTarget}. */
+    public Write withGrpcTarget(String grpcTarget) {
+      bulkIO = bulkIO.withGrpcTarget(grpcTarget);
+      return this;
+    }
+
     /** Refer to {@link BulkIO#withMaxBatchSize}. */
     public Write withMaxBatchSize(long batchSize) {
       bulkIO = bulkIO.withMaxBatchSize(batchSize);
@@ -2167,11 +2173,15 @@ public class OpenSearchIO {
 
     abstract boolean getThrowWriteErrors();
 
+    abstract @Nullable String getGrpcTarget();
+
     abstract Builder builder();
 
     @AutoValue.Builder
     abstract static class Builder {
       abstract Builder setConnectionConfiguration(ConnectionConfiguration connectionConfiguration);
+
+      abstract Builder setGrpcTarget(String grpcTarget);
 
       abstract Builder setMaxBatchSize(long maxBatchSize);
 
@@ -2208,6 +2218,25 @@ public class OpenSearchIO {
       checkArgument(connectionConfiguration != null, "connectionConfiguration can not be null");
 
       return builder().setConnectionConfiguration(connectionConfiguration).build();
+    }
+
+    /**
+     * Send bulk requests over the OpenSearch <a
+     * href="https://docs.opensearch.org/latest/api-reference/grpc-apis/bulk/">gRPC Bulk API</a>
+     * instead of REST. The cluster must have the {@code transport-grpc} transport enabled. The
+     * connector uses the schema OpenSearch 3.5 ships (opensearch-protobufs 1.2.0) and is tested
+     * against OpenSearch 3.10.
+     *
+     * <p>Limitations: the channel is plaintext and sends no credentials, and a failed gRPC call is
+     * not retried.
+     *
+     * @param grpcTarget the gRPC endpoint as accepted by {@code ManagedChannelBuilder#forTarget},
+     *     for example {@code host:9400}
+     * @return the {@link BulkIO} with the gRPC target set
+     */
+    public BulkIO withGrpcTarget(String grpcTarget) {
+      checkArgument(grpcTarget != null, "grpcTarget can not be null");
+      return builder().setGrpcTarget(grpcTarget).build();
     }
 
     /**
@@ -2518,6 +2547,7 @@ public class OpenSearchIO {
 
       private BulkIO spec;
       private transient RestClient restClient;
+      private transient @Nullable GrpcBulkClient grpcBulkClient;
       private transient List<Document> batch;
       long currentBatchSizeBytes;
 
@@ -2532,9 +2562,11 @@ public class OpenSearchIO {
 
       @Setup
       public void setup() throws IOException {
-        ConnectionConfiguration connectionConfiguration = spec.getConnectionConfiguration();
-
-        restClient = connectionConfiguration.createClient();
+        if (spec.getGrpcTarget() != null) {
+          grpcBulkClient = new GrpcBulkClient(spec.getGrpcTarget());
+        } else {
+          restClient = spec.getConnectionConfiguration().createClient();
+        }
 
         retryBackoff =
             FluentBackoff.DEFAULT.withMaxRetries(0).withInitialBackoff(RETRY_INITIAL_BACKOFF);
@@ -2650,38 +2682,17 @@ public class OpenSearchIO {
             batch.size(),
             currentBatchSizeBytes);
 
-        StringBuilder bulkRequest = new StringBuilder();
         // Create a stable list of input entries, because order is important to keep constant
         List<Document> inputEntries = new ArrayList<>(batch);
 
         batch.clear();
         currentBatchSizeBytes = 0L;
 
-        for (Document doc : inputEntries) {
-          // N.B. we need to ensure that we can iterate in the same order later to match up
-          // responses to these bulk directives. ES Bulk response `items` is in the same order
-          // as the bulk directives in the request, so order is imperative.
-          bulkRequest.append(doc.getBulkDirective());
-        }
-
-        Response response = null;
         HttpEntity responseEntity = null;
-
-        // OpenSearch defaults to the index provided in the {@link ConnectionConfiguration} if
-        // none is set in the document meta (i.e. using OpenSearchIO$DocToBulk#withIndexFn)
-        String endPoint = spec.getConnectionConfiguration().getBulkEndPoint();
-
-        HttpEntity requestBody =
-            new NStringEntity(bulkRequest.toString(), ContentType.APPLICATION_JSON);
-
         String responseExceptionMessage = null;
 
         try {
-          Request request = new Request("POST", endPoint);
-          request.addParameters(Collections.emptyMap());
-          request.setEntity(requestBody);
-          response = restClient.performRequest(request);
-          responseEntity = new BufferedHttpEntity(response.getEntity());
+          responseEntity = performBulk(inputEntries);
         } catch (java.io.IOException ex) {
           if (spec.getRetryConfiguration() == null || !isRetryableClientException(ex)) {
             if (spec.getThrowWriteErrors()) {
@@ -2696,15 +2707,14 @@ public class OpenSearchIO {
 
         if (spec.getRetryConfiguration() != null
             && responseExceptionMessage == null
-            && (response == null
-                || responseEntity == null
+            && (responseEntity == null
                 || spec.getRetryConfiguration().getRetryPredicate().test(responseEntity))) {
           if (responseEntity != null
               && spec.getRetryConfiguration().getRetryPredicate().test(responseEntity)) {
             LOG.warn("ES Cluster is responding with HTP 429 - TOO_MANY_REQUESTS.");
           }
           try {
-            responseEntity = handleRetry("POST", endPoint, Collections.emptyMap(), requestBody);
+            responseEntity = handleRetry(inputEntries);
           } catch (java.io.IOException ex) {
             // No more retry attempts, determine what to do using throwWriteErrors
             if (spec.getThrowWriteErrors()) {
@@ -2745,11 +2755,30 @@ public class OpenSearchIO {
             .collect(Collectors.toList());
       }
 
+      /** Sends the documents in one bulk request, over gRPC if a gRPC target is set. */
+      private HttpEntity performBulk(List<Document> documents) throws IOException {
+        // OpenSearch defaults to the index provided in the {@link ConnectionConfiguration} if
+        // none is set in the document meta (i.e. using OpenSearchIO$DocToBulk#withIndexFn)
+        ConnectionConfiguration connectionConfiguration = spec.getConnectionConfiguration();
+        if (grpcBulkClient != null) {
+          return grpcBulkClient.bulk(documents, connectionConfiguration.getIndex());
+        }
+        StringBuilder bulkRequest = new StringBuilder();
+        for (Document doc : documents) {
+          // N.B. we need to ensure that we can iterate in the same order later to match up
+          // responses to these bulk directives. ES Bulk response `items` is in the same order
+          // as the bulk directives in the request, so order is imperative.
+          bulkRequest.append(doc.getBulkDirective());
+        }
+        Request request = new Request("POST", connectionConfiguration.getBulkEndPoint());
+        request.addParameters(Collections.emptyMap());
+        request.setEntity(new NStringEntity(bulkRequest.toString(), ContentType.APPLICATION_JSON));
+        return new BufferedHttpEntity(restClient.performRequest(request).getEntity());
+      }
+
       /** retry request based on retry configuration policy. */
-      private HttpEntity handleRetry(
-          String method, String endpoint, Map<String, String> params, HttpEntity requestBody)
+      private HttpEntity handleRetry(List<Document> documents)
           throws IOException, InterruptedException {
-        Response response;
         HttpEntity responseEntity = null;
         Sleeper sleeper = Sleeper.DEFAULT;
         BackOff backoff = retryBackoff.backoff();
@@ -2758,11 +2787,7 @@ public class OpenSearchIO {
         while (BackOffUtils.next(sleeper, backoff)) {
           LOG.warn(RETRY_ATTEMPT_LOG, ++attempt);
           try {
-            Request request = new Request(method, endpoint);
-            request.addParameters(params);
-            request.setEntity(requestBody);
-            response = restClient.performRequest(request);
-            responseEntity = new BufferedHttpEntity(response.getEntity());
+            responseEntity = performBulk(documents);
           } catch (java.io.IOException ex) {
             if (isRetryableClientException(ex)) {
               LOG.error("Caught ES timeout, retrying", ex);
@@ -2785,6 +2810,9 @@ public class OpenSearchIO {
       public void closeClient() throws IOException {
         if (restClient != null) {
           restClient.close();
+        }
+        if (grpcBulkClient != null) {
+          grpcBulkClient.close();
         }
       }
     }

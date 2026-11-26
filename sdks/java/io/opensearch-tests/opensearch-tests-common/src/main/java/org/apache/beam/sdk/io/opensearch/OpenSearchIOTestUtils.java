@@ -60,6 +60,7 @@ import org.testcontainers.utility.DockerImageName;
 @SuppressWarnings("nullness")
 class OpenSearchIOTestUtils {
   static final int OPENSEARCH_DEFAULT_PORT = 9200;
+  static final int OPENSEARCH_GRPC_PORT = 9400;
   static final Set<Integer> INVALID_DOCS_IDS = new HashSet<>(Arrays.asList(6, 7));
   static final String INVALID_LONG_ID = new String(new char[513]).replace('\0', '2');
   static final String ALIAS_SUFFIX = "-aliased";
@@ -480,7 +481,9 @@ class OpenSearchIOTestUtils {
         .withEnv("DISABLE_SECURITY_PLUGIN", "true")
         .withEnv("DISABLE_INSTALL_DEMO_CONFIG", "true")
         .withEnv("OPENSEARCH_JAVA_OPTS", "-Xms512m -Xmx512m")
-        .withExposedPorts(OPENSEARCH_DEFAULT_PORT)
+        .withEnv("aux.transport.types", "transport-grpc")
+        .withEnv("aux.transport.transport-grpc.port", String.valueOf(OPENSEARCH_GRPC_PORT))
+        .withExposedPorts(OPENSEARCH_DEFAULT_PORT, OPENSEARCH_GRPC_PORT)
         .waitingFor(Wait.forHttp("/").forPort(OPENSEARCH_DEFAULT_PORT).forStatusCode(200))
         .withStartupTimeout(Duration.ofMinutes(3));
   }

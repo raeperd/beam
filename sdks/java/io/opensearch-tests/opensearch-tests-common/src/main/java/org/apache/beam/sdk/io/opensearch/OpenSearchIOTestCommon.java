@@ -110,6 +110,7 @@ import org.apache.beam.vendor.guava.v32_1_2_jre.com.google.common.collect.Iterab
 import org.apache.http.HttpEntity;
 import org.apache.http.entity.ContentType;
 import org.apache.http.nio.entity.NStringEntity;
+import org.checkerframework.checker.nullness.qual.Nullable;
 import org.hamcrest.CustomMatcher;
 import org.hamcrest.Description;
 import org.hamcrest.Matcher;
@@ -163,6 +164,7 @@ class OpenSearchIOTestCommon {
 
   private TestPipeline pipeline;
   private ExpectedException expectedException;
+  private @Nullable String grpcTarget;
 
   OpenSearchIOTestCommon(
       ConnectionConfiguration connectionConfiguration, RestClient restClient, boolean useAsITests) {
@@ -179,6 +181,16 @@ class OpenSearchIOTestCommon {
 
   void setExpectedException(ExpectedException expectedException) {
     this.expectedException = expectedException;
+  }
+
+  /** Makes every {@link Write} these tests build send its bulk requests over gRPC. */
+  void setGrpcTarget(String grpcTarget) {
+    this.grpcTarget = grpcTarget;
+  }
+
+  private Write write() {
+    Write write = OpenSearchIO.write();
+    return grpcTarget == null ? write : write.withGrpcTarget(grpcTarget);
   }
 
   void testSplit(final int desiredBundleSizeBytes) throws Exception {
@@ -315,7 +327,7 @@ class OpenSearchIOTestCommon {
   }
 
   void testWrite() throws Exception {
-    Write write = OpenSearchIO.write().withConnectionConfiguration(connectionConfiguration);
+    Write write = write().withConnectionConfiguration(connectionConfiguration);
     executeWriteTest(write);
   }
 
@@ -339,9 +351,7 @@ class OpenSearchIOTestCommon {
 
   void testWriteStateful() throws Exception {
     Write write =
-        OpenSearchIO.write()
-            .withConnectionConfiguration(connectionConfiguration)
-            .withUseStatefulBatches(true);
+        write().withConnectionConfiguration(connectionConfiguration).withUseStatefulBatches(true);
     executeWriteTest(write);
   }
 
@@ -361,9 +371,7 @@ class OpenSearchIOTestCommon {
 
   void testWriteWithErrors() throws Exception {
     Write write =
-        OpenSearchIO.write()
-            .withConnectionConfiguration(connectionConfiguration)
-            .withMaxBatchSize(BATCH_SIZE);
+        write().withConnectionConfiguration(connectionConfiguration).withMaxBatchSize(BATCH_SIZE);
     List<String> input =
         OpenSearchIOTestUtils.createDocuments(
             numDocs, OpenSearchIOTestUtils.InjectionMode.INJECT_SOME_INVALID_DOCS);
@@ -398,7 +406,7 @@ class OpenSearchIOTestCommon {
 
   void testWriteWithErrorsReturned() throws Exception {
     Write write =
-        OpenSearchIO.write()
+        write()
             .withConnectionConfiguration(connectionConfiguration)
             .withMaxBatchSize(BATCH_SIZE)
             .withThrowWriteErrors(false);
@@ -432,7 +440,7 @@ class OpenSearchIOTestCommon {
     allowedErrors.add("json_parse_exception");
     allowedErrors.add("document_parsing_exception");
     Write write =
-        OpenSearchIO.write()
+        write()
             .withConnectionConfiguration(connectionConfiguration)
             .withMaxBatchSize(BATCH_SIZE)
             .withThrowWriteErrors(false)
@@ -466,7 +474,7 @@ class OpenSearchIOTestCommon {
 
   void testWriteWithClientResponseException() throws Exception {
     Write write =
-        OpenSearchIO.write()
+        write()
             .withConnectionConfiguration(connectionConfiguration)
             .withMaxBatchSize(numDocs + 1)
             .withMaxBatchSizeBytes(
@@ -512,7 +520,7 @@ class OpenSearchIOTestCommon {
       ConnectionConfiguration clientConfig = ConnectionConfiguration.create(hosts);
 
       Write write =
-          OpenSearchIO.write()
+          write()
               .withConnectionConfiguration(clientConfig)
               .withMaxBatchSize(numDocs + 1)
               .withMaxBatchSizeBytes(
@@ -556,7 +564,7 @@ class OpenSearchIOTestCommon {
     allowedErrors.add("json_parse_exception");
     allowedErrors.add("document_parsing_exception");
     Write write =
-        OpenSearchIO.write()
+        write()
             .withConnectionConfiguration(connectionConfiguration)
             .withMaxBatchSize(BATCH_SIZE)
             .withAllowableResponseErrors(allowedErrors);
@@ -574,9 +582,7 @@ class OpenSearchIOTestCommon {
 
   void testWriteWithMaxBatchSize() throws Exception {
     Write write =
-        OpenSearchIO.write()
-            .withConnectionConfiguration(connectionConfiguration)
-            .withMaxBatchSize(BATCH_SIZE);
+        write().withConnectionConfiguration(connectionConfiguration).withMaxBatchSize(BATCH_SIZE);
 
     // write bundles size is the runner decision, we cannot force a bundle size,
     // so we test the Writer as a DoFn outside of a runner.
@@ -627,7 +633,7 @@ class OpenSearchIOTestCommon {
 
   void testWriteWithMaxBatchSizeBytes() throws Exception {
     Write write =
-        OpenSearchIO.write()
+        write()
             .withConnectionConfiguration(connectionConfiguration)
             .withMaxBatchSizeBytes(BATCH_SIZE_BYTES);
     // write bundles size is the runner decision, we cannot force a bundle size,
@@ -716,7 +722,7 @@ class OpenSearchIOTestCommon {
     pipeline
         .apply(Create.of(data))
         .apply(
-            OpenSearchIO.write()
+            write()
                 .withConnectionConfiguration(connectionConfiguration)
                 .withIdFn(new ExtractValueFn("scientist")));
     pipeline.run();
@@ -747,7 +753,7 @@ class OpenSearchIOTestCommon {
     pipeline
         .apply(Create.of(data))
         .apply(
-            OpenSearchIO.write()
+            write()
                 .withConnectionConfiguration(connectionConfiguration)
                 .withIndexFn(new ExtractValueFn("scientist", disambiguation)));
     pipeline.run();
@@ -777,7 +783,7 @@ class OpenSearchIOTestCommon {
             numDocs, OpenSearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
 
     Write write =
-        OpenSearchIO.write()
+        write()
             .withConnectionConfiguration(connectionConfiguration)
             .withIdFn(new ExtractValueFn("id"))
             .withIndexFn(new ExtractValueFn("scientist", disambiguation));
@@ -805,7 +811,7 @@ class OpenSearchIOTestCommon {
     pipeline
         .apply(Create.of(data))
         .apply(
-            OpenSearchIO.write()
+            write()
                 .withConnectionConfiguration(connectionConfiguration)
                 .withRoutingFn(new ExtractValueFn("scientist")));
     pipeline.run();
@@ -844,7 +850,7 @@ class OpenSearchIOTestCommon {
     pipeline
         .apply(Create.of(data))
         .apply(
-            OpenSearchIO.write()
+            write()
                 .withConnectionConfiguration(connectionConfiguration)
                 .withIdFn(new ExtractValueFn("id"))
                 .withUsePartialUpdate(true));
@@ -886,7 +892,7 @@ class OpenSearchIOTestCommon {
             connectionConfiguration, restClient, "my_version", "1", null, KV.of(1, numDocs)));
 
     Write write =
-        OpenSearchIO.write()
+        write()
             .withConnectionConfiguration(connectionConfiguration)
             .withIdFn(new ExtractValueFn("id"))
             .withDocVersionFn(new ExtractValueFn("my_version"))
@@ -929,7 +935,7 @@ class OpenSearchIOTestCommon {
             numDocs, OpenSearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
 
     Write write =
-        OpenSearchIO.write()
+        write()
             .withConnectionConfiguration(connectionConfiguration)
             .withIdFn(new ExtractValueFn("id"))
             .withUpsertScript(SCRIPT_SOURCE);
@@ -979,7 +985,7 @@ class OpenSearchIOTestCommon {
             .collect(Collectors.toList());
 
     Write write =
-        OpenSearchIO.write()
+        write()
             .withConnectionConfiguration(connectionConfiguration)
             .withMaxParallelRequestsPerWindow(1);
 
@@ -1007,7 +1013,7 @@ class OpenSearchIOTestCommon {
 
     int randomNum = ThreadLocalRandom.current().nextInt(0, data.size());
     Instant now = Instant.now();
-    Write write = OpenSearchIO.write().withConnectionConfiguration(connectionConfiguration);
+    Write write = write().withConnectionConfiguration(connectionConfiguration);
     Document expected =
         serializeDocs(write, data)
             .get(randomNum)
@@ -1024,7 +1030,7 @@ class OpenSearchIOTestCommon {
   }
 
   void testPipelineDone() throws Exception {
-    Write write = OpenSearchIO.write().withConnectionConfiguration(connectionConfiguration);
+    Write write = write().withConnectionConfiguration(connectionConfiguration);
     List<String> data =
         OpenSearchIOTestUtils.createDocuments(
             numDocs, OpenSearchIOTestUtils.InjectionMode.DO_NOT_INJECT_INVALID_DOCS);
@@ -1140,7 +1146,7 @@ class OpenSearchIOTestCommon {
         String.format(OpenSearchIO.BulkIO.RETRY_FAILED_LOG, EXPECTED_RETRIES));
 
     OpenSearchIO.Write write =
-        OpenSearchIO.write()
+        write()
             .withConnectionConfiguration(connectionConfiguration)
             .withRetryConfiguration(
                 OpenSearchIO.RetryConfiguration.create(MAX_ATTEMPTS, Duration.millis(35000))
@@ -1152,7 +1158,7 @@ class OpenSearchIOTestCommon {
 
   void testWriteRetryValidRequest() throws Exception {
     Write write =
-        OpenSearchIO.write()
+        write()
             .withConnectionConfiguration(connectionConfiguration)
             .withRetryConfiguration(
                 OpenSearchIO.RetryConfiguration.create(MAX_ATTEMPTS, Duration.millis(35000))
@@ -1162,7 +1168,7 @@ class OpenSearchIOTestCommon {
 
   void testWriteAppendOnly() throws Exception {
     Write write =
-        OpenSearchIO.write()
+        write()
             .withConnectionConfiguration(connectionConfiguration)
             .withIdFn(new ExtractValueFn("id"))
             .withAppendOnly(true);
@@ -1171,7 +1177,7 @@ class OpenSearchIOTestCommon {
 
   void testWriteAppendOnlyDeleteNotAllowed() throws Exception {
     Write write =
-        OpenSearchIO.write()
+        write()
             .withConnectionConfiguration(connectionConfiguration)
             .withIdFn(new ExtractValueFn("id"))
             .withAppendOnly(true)
@@ -1216,7 +1222,7 @@ class OpenSearchIOTestCommon {
     pipeline
         .apply(Create.of(data))
         .apply(
-            OpenSearchIO.write()
+            write()
                 .withConnectionConfiguration(connectionConfiguration)
                 .withIdFn(new ExtractValueFn("id"))
                 .withUsePartialUpdate(true)
@@ -1259,7 +1265,7 @@ class OpenSearchIOTestCommon {
     pipeline
         .apply(Create.of(data))
         .apply(
-            OpenSearchIO.write()
+            write()
                 .withConnectionConfiguration(connectionConfiguration)
                 .withIdFn(new ExtractValueFn("id"))
                 .withIsDeleteFn(doc -> doc.get("is_deleted").asBoolean()));
@@ -1311,7 +1317,7 @@ class OpenSearchIOTestCommon {
     TestStream<String> docs = docsBuilder.advanceWatermarkToInfinity();
 
     Write write =
-        OpenSearchIO.write()
+        write()
             .withConnectionConfiguration(connectionConfiguration)
             .withUseStatefulBatches(true)
             // Ensure that max batch will be hit before all buffered elements from
