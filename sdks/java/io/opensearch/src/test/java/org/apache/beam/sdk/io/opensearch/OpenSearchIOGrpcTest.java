@@ -19,17 +19,14 @@ package org.apache.beam.sdk.io.opensearch;
 
 import static org.apache.beam.sdk.io.opensearch.OpenSearchIO.ConnectionConfiguration;
 import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestCommon.getEsIndex;
+import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestUtils.OPENSEARCH_GRPC_PORT;
 import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestUtils.createConnectionConfig;
-import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestUtils.createIndex;
 import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestUtils.createTestContainer;
 import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestUtils.deleteIndex;
 import static org.apache.beam.sdk.io.opensearch.OpenSearchIOTestUtils.setDefaultTemplate;
 
 import java.io.IOException;
 import java.io.Serializable;
-import java.net.URL;
-import java.nio.file.Path;
-import java.nio.file.Paths;
 import org.apache.beam.sdk.testing.TestPipeline;
 import org.junit.AfterClass;
 import org.junit.Before;
@@ -40,19 +37,24 @@ import org.junit.rules.ExpectedException;
 import org.opensearch.client.RestClient;
 import org.testcontainers.containers.GenericContainer;
 
-/** Tests for {@link OpenSearchIO} on OpenSearch 3.x. */
-public class OpenSearchIOTest implements Serializable {
+/**
+ * Runs the write tests of {@link OpenSearchIOTest} with bulk requests sent over the gRPC transport.
+ */
+public class OpenSearchIOGrpcTest implements Serializable {
 
   private OpenSearchIOTestCommon openSearchIOTestCommon;
   private ConnectionConfiguration connectionConfiguration;
   private static GenericContainer<?> container;
   private static RestClient client;
-  static final String IMAGE_TAG = "3.10.1";
 
   @BeforeClass
   public static void beforeClass() throws IOException {
     // Create the opensearch container.
-    container = createTestContainer(IMAGE_TAG);
+    container =
+        createTestContainer(OpenSearchIOTest.OPENSEARCH_3_IMAGE_TAG)
+            .withEnv("aux.transport.types", "transport-grpc")
+            .withEnv("aux.transport.transport-grpc.port", String.valueOf(OPENSEARCH_GRPC_PORT));
+    container.addExposedPort(OPENSEARCH_GRPC_PORT);
 
     // Start the container. This step might take some time...
     container.start();
@@ -71,73 +73,14 @@ public class OpenSearchIOTest implements Serializable {
     if (connectionConfiguration == null) {
       connectionConfiguration = createConnectionConfig(client);
       openSearchIOTestCommon = new OpenSearchIOTestCommon(connectionConfiguration, client, false);
+      openSearchIOTestCommon.setGrpcTarget(
+          container.getHost() + ":" + container.getMappedPort(OPENSEARCH_GRPC_PORT));
 
       deleteIndex(client, getEsIndex());
     }
   }
 
   @Rule public TestPipeline pipeline = TestPipeline.create();
-
-  @Test
-  public void testSizes() throws Exception {
-    // need to create the index using the helper method (not create it at first insertion)
-    // for the indexSettings() to be run
-    createIndex(openSearchIOTestCommon.restClient, getEsIndex());
-    openSearchIOTestCommon.testSizes();
-  }
-
-  @Test
-  public void testSizesWithAlias() throws Exception {
-    // need to create the index using the helper method (not create it at first insertion)
-    // for the indexSettings() to be run
-    createIndex(openSearchIOTestCommon.restClient, getEsIndex(), true);
-    openSearchIOTestCommon.testSizes();
-  }
-
-  @Test
-  public void testRead() throws Exception {
-    // need to create the index using the helper method (not create it at first insertion)
-    // for the indexSettings() to be run
-    createIndex(openSearchIOTestCommon.restClient, getEsIndex());
-    openSearchIOTestCommon.setPipeline(pipeline);
-    openSearchIOTestCommon.testRead();
-  }
-
-  @Test
-  public void testReadPIT() throws Exception {
-    // need to create the index using the helper method (not create it at first insertion)
-    // for the indexSettings() to be run
-    createIndex(openSearchIOTestCommon.restClient, getEsIndex());
-    openSearchIOTestCommon.setPipeline(pipeline);
-    openSearchIOTestCommon.testReadPIT();
-  }
-
-  @Test
-  public void testReadWithQueryString() throws Exception {
-    // need to create the index using the helper method (not create it at first insertion)
-    // for the indexSettings() to be run
-    createIndex(openSearchIOTestCommon.restClient, getEsIndex());
-    openSearchIOTestCommon.setPipeline(pipeline);
-    openSearchIOTestCommon.testReadWithQueryString();
-  }
-
-  @Test
-  public void testReadWithQueryStringAndPIT() throws Exception {
-    // need to create the index using the helper method (not create it at first insertion)
-    // for the indexSettings() to be run
-    createIndex(openSearchIOTestCommon.restClient, getEsIndex());
-    openSearchIOTestCommon.setPipeline(pipeline);
-    openSearchIOTestCommon.testReadWithQueryAndPIT();
-  }
-
-  @Test
-  public void testReadWithQueryValueProvider() throws Exception {
-    // need to create the index using the helper method (not create it at first insertion)
-    // for the indexSettings() to be run
-    createIndex(openSearchIOTestCommon.restClient, getEsIndex());
-    openSearchIOTestCommon.setPipeline(pipeline);
-    openSearchIOTestCommon.testReadWithQueryValueProvider();
-  }
 
   @Test
   public void testWrite() throws Exception {
@@ -173,14 +116,6 @@ public class OpenSearchIOTest implements Serializable {
   @Test
   public void testWriteWithMaxBatchSizeBytes() throws Exception {
     openSearchIOTestCommon.testWriteWithMaxBatchSizeBytes();
-  }
-
-  @Test
-  public void testSplit() throws Exception {
-    // need to create the index using the helper method (not create it at first insertion)
-    // for the indexSettings() to be run
-    createIndex(openSearchIOTestCommon.restClient, getEsIndex());
-    openSearchIOTestCommon.testSplit(2_000);
   }
 
   @Test
@@ -249,45 +184,10 @@ public class OpenSearchIOTest implements Serializable {
   }
 
   @Test
-  public void testReadWithMetadata() throws Exception {
-    openSearchIOTestCommon.setPipeline(pipeline);
-    openSearchIOTestCommon.testReadWithMetadata();
-  }
-
-  @Test
-  public void testDefaultRetryPredicate() throws IOException {
-    openSearchIOTestCommon.testDefaultRetryPredicate(client);
-  }
-
-  @Test
-  public void testWriteRetry() throws Throwable {
-    openSearchIOTestCommon.setExpectedException(expectedException);
-    openSearchIOTestCommon.setPipeline(pipeline);
-    openSearchIOTestCommon.testWriteRetry();
-  }
-
-  @Test
-  public void testWriteRetryValidRequest() throws Throwable {
-    openSearchIOTestCommon.setPipeline(pipeline);
-    openSearchIOTestCommon.testWriteRetryValidRequest();
-  }
-
-  @Test
   public void testWriteWithIsDeleteFn() throws Exception {
     openSearchIOTestCommon.setPipeline(pipeline);
     openSearchIOTestCommon.testWriteWithIsDeletedFnWithPartialUpdates();
     openSearchIOTestCommon.testWriteWithIsDeletedFnWithoutPartialUpdate();
-  }
-
-  @Test
-  public void testDocToBulkAndBulkIO() throws Exception {
-    openSearchIOTestCommon.setPipeline(pipeline);
-    openSearchIOTestCommon.testDocToBulkAndBulkIO();
-  }
-
-  @Test
-  public void testDocumentCoder() throws Exception {
-    openSearchIOTestCommon.testDocumentCoder();
   }
 
   @Test
@@ -297,28 +197,8 @@ public class OpenSearchIOTest implements Serializable {
   }
 
   @Test
-  public void testValidSSLAndUsernameConfiguration() throws Exception {
-    URL fileUrl = getClass().getClassLoader().getResource("clientkeystore");
-    Path filePath = Paths.get(fileUrl.toURI());
-    openSearchIOTestCommon.testValidSSLAndUsernameConfiguration(
-        filePath.toAbsolutePath().toString());
-  }
-
-  @Test
   public void testWriteWindowPreservation() throws Exception {
     openSearchIOTestCommon.setPipeline(pipeline);
     openSearchIOTestCommon.testWriteWindowPreservation();
-  }
-
-  @Test
-  public void testWriteWithClientResponseException() throws Exception {
-    openSearchIOTestCommon.setPipeline(pipeline);
-    openSearchIOTestCommon.testWriteWithClientResponseException();
-  }
-
-  @Test
-  public void testWriteWithClientResponseExceptionIsRetried() throws Exception {
-    openSearchIOTestCommon.setPipeline(pipeline);
-    openSearchIOTestCommon.testWriteWithClientResponseExceptionIsRetried();
   }
 }

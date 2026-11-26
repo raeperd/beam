@@ -23,9 +23,16 @@ applyJavaNature(
 )
 // Generates the gRPC Bulk API classes from src/main/proto.
 applyGrpcNature()
+provideIntegrationTestingDependencies()
+enableJavaPerformanceTesting()
 
 description = "Apache Beam :: SDKs :: Java :: IO :: OpenSearch"
 ext.summary = "IO to read and write on OpenSearch"
+
+test {
+  // Each test class starts its own OpenSearch container.
+  maxParallelForks = 1
+}
 
 dependencies {
   implementation library.java.vendored_guava_32_1_2_jre
@@ -49,4 +56,12 @@ dependencies {
   implementation library.java.protobuf_java
   runtimeOnly library.java.grpc_netty_shaded
   testImplementation project(path: ":sdks:java:io:common")
+  testImplementation project(":runners:core-java")
+  testImplementation library.java.hamcrest
+  testImplementation library.java.junit
+  testImplementation library.java.testcontainers_base
+  testRuntimeOnly library.java.log4j2_api
+  testRuntimeOnly library.java.log4j2_core
+  testRuntimeOnly library.java.slf4j_jdk14
+  testRuntimeOnly project(path: ":runners:direct-java", configuration: "shadow")
 }

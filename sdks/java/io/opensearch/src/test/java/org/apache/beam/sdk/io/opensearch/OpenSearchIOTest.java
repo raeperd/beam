@@ -30,29 +30,42 @@ import java.io.Serializable;
 import java.net.URL;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.Arrays;
 import org.apache.beam.sdk.testing.TestPipeline;
-import org.junit.AfterClass;
 import org.junit.Before;
-import org.junit.BeforeClass;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.ExpectedException;
+import org.junit.runner.RunWith;
+import org.junit.runners.Parameterized;
+import org.junit.runners.Parameterized.AfterParam;
+import org.junit.runners.Parameterized.BeforeParam;
+import org.junit.runners.Parameterized.Parameter;
+import org.junit.runners.Parameterized.Parameters;
 import org.opensearch.client.RestClient;
 import org.testcontainers.containers.GenericContainer;
 
-/** Tests for {@link OpenSearchIO} on OpenSearch 2.x. */
+/** Tests for {@link OpenSearchIO}, run once for each OpenSearch image in {@link #imageTags}. */
+@RunWith(Parameterized.class)
 public class OpenSearchIOTest implements Serializable {
 
   private OpenSearchIOTestCommon openSearchIOTestCommon;
   private ConnectionConfiguration connectionConfiguration;
   private static GenericContainer<?> container;
   private static RestClient client;
-  static final String IMAGE_TAG = "2.19.8";
+  static final String OPENSEARCH_3_IMAGE_TAG = "3.10.1";
 
-  @BeforeClass
-  public static void beforeClass() throws IOException {
+  @Parameters(name = "{0}")
+  public static Iterable<String> imageTags() {
+    return Arrays.asList("2.19.8", OPENSEARCH_3_IMAGE_TAG);
+  }
+
+  @Parameter public String imageTag;
+
+  @BeforeParam
+  public static void beforeParam(String imageTag) throws IOException {
     // Create the opensearch container.
-    container = createTestContainer(IMAGE_TAG);
+    container = createTestContainer(imageTag);
 
     // Start the container. This step might take some time...
     container.start();
@@ -60,8 +73,8 @@ public class OpenSearchIOTest implements Serializable {
     setDefaultTemplate(client);
   }
 
-  @AfterClass
-  public static void afterClass() throws IOException {
+  @AfterParam
+  public static void afterParam() throws IOException {
     client.close();
     container.stop();
   }
