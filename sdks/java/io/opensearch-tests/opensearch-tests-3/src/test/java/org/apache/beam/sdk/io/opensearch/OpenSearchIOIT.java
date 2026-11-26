@@ -31,7 +31,7 @@ import org.junit.runners.JUnit4;
 import org.opensearch.client.RestClient;
 
 /**
- * A test of {@link OpenSearchIO} on an independent OpenSearch v9.x instance.
+ * A test of {@link OpenSearchIO} on an independent OpenSearch 3.x instance.
  *
  * <p>This test requires a running instance of OpenSearch, and the test dataset must exist in the
  * database. See {@link OpenSearchIOITCommon} for instructions to achieve this.

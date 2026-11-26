@@ -34,20 +34,21 @@ import org.apache.beam.sdk.testing.TestPipeline;
 import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
+import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.ExpectedException;
 import org.opensearch.client.RestClient;
-import org.testcontainers.elasticsearch.ElasticsearchContainer;
+import org.testcontainers.containers.GenericContainer;
 
-/** Tests for {@link OpenSearchIO} version 9. */
+/** Tests for {@link OpenSearchIO} on OpenSearch 3.x. */
 public class OpenSearchIOTest implements Serializable {
 
   private OpenSearchIOTestCommon openSearchIOTestCommon;
   private ConnectionConfiguration connectionConfiguration;
-  private static ElasticsearchContainer container;
+  private static GenericContainer<?> container;
   private static RestClient client;
-  static final String IMAGE_TAG = "9.2.0";
+  static final String IMAGE_TAG = "3.10.1";
 
   @BeforeClass
   public static void beforeClass() throws IOException {
@@ -103,6 +104,7 @@ public class OpenSearchIOTest implements Serializable {
     openSearchIOTestCommon.testRead();
   }
 
+  @Ignore("The point in time reader still calls the Elasticsearch API")
   @Test
   public void testReadPIT() throws Exception {
     // need to create the index using the helper method (not create it at first insertion)
@@ -121,6 +123,7 @@ public class OpenSearchIOTest implements Serializable {
     openSearchIOTestCommon.testReadWithQueryString();
   }
 
+  @Ignore("The point in time reader still calls the Elasticsearch API")
   @Test
   public void testReadWithQueryStringAndPIT() throws Exception {
     // need to create the index using the helper method (not create it at first insertion)

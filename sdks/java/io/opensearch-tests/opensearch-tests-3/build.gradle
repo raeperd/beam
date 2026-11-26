@@ -33,7 +33,7 @@ test {
 
 dependencies {
   testImplementation project(path: ":sdks:java:io:opensearch-tests:opensearch-tests-common")
-  testImplementation library.java.testcontainers_elasticsearch
+  testImplementation library.java.testcontainers_base
 
   testImplementation project(path: ":sdks:java:core", configuration: "shadow")
   testImplementation project(":sdks:java:io:opensearch")

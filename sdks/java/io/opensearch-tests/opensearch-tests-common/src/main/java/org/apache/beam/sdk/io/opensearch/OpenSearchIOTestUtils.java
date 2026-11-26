@@ -52,15 +52,14 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 import org.opensearch.client.Request;
 import org.opensearch.client.Response;
 import org.opensearch.client.RestClient;
-import org.testcontainers.elasticsearch.ElasticsearchContainer;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
 import org.testcontainers.utility.DockerImageName;
 
 /** Test utilities to use with {@link OpenSearchIO}. */
 @SuppressWarnings("nullness")
 class OpenSearchIOTestUtils {
   static final int OPENSEARCH_DEFAULT_PORT = 9200;
-  static final String OPENSEARCH_PASSWORD = "superSecure";
-  static final String ELASTIC_UNAME = "elastic";
   static final Set<Integer> INVALID_DOCS_IDS = new HashSet<>(Arrays.asList(6, 7));
   static final String INVALID_LONG_ID = new String(new char[513]).replace('\0', '2');
   static final String ALIAS_SUFFIX = "-aliased";
@@ -452,17 +451,15 @@ class OpenSearchIOTestUtils {
     return searchResult.path("hits").path("total").path("value").asInt();
   }
 
-  static RestClient clientFromContainer(ElasticsearchContainer container) {
+  static RestClient clientFromContainer(GenericContainer<?> container) {
     return clientFromContainer(container, false);
   }
 
   static RestClient clientFromContainer(
-      ElasticsearchContainer container, boolean isCompressionEnabled) {
+      GenericContainer<?> container, boolean isCompressionEnabled) {
     return RestClient.builder(
             new HttpHost(
-                container.getContainerIpAddress(),
-                container.getMappedPort(OPENSEARCH_DEFAULT_PORT),
-                "http"))
+                container.getHost(), container.getMappedPort(OPENSEARCH_DEFAULT_PORT), "http"))
         .setCompressionEnabled(isCompressionEnabled)
         .build();
   }
@@ -476,16 +473,16 @@ class OpenSearchIOTestUtils {
         .withConnectTimeout(5000);
   }
 
-  static ElasticsearchContainer createTestContainer(String imageTag) {
-    ElasticsearchContainer container =
-        new ElasticsearchContainer(
-                DockerImageName.parse("docker.elastic.co/elasticsearch/elasticsearch")
-                    .withTag(imageTag))
-            .withEnv("xpack.security.enabled", "false");
-
-    container.withStartupTimeout(Duration.ofMinutes(3));
-
-    return container;
+  static GenericContainer<?> createTestContainer(String imageTag) {
+    return new GenericContainer<>(
+            DockerImageName.parse("opensearchproject/opensearch").withTag(imageTag))
+        .withEnv("discovery.type", "single-node")
+        .withEnv("DISABLE_SECURITY_PLUGIN", "true")
+        .withEnv("DISABLE_INSTALL_DEMO_CONFIG", "true")
+        .withEnv("OPENSEARCH_JAVA_OPTS", "-Xms512m -Xmx512m")
+        .withExposedPorts(OPENSEARCH_DEFAULT_PORT)
+        .waitingFor(Wait.forHttp("/").forPort(OPENSEARCH_DEFAULT_PORT).forStatusCode(200))
+        .withStartupTimeout(Duration.ofMinutes(3));
   }
 
   static SimpleFunction<Document, Integer> mapToInputId =
