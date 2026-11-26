@@ -34,7 +34,6 @@ import org.apache.beam.sdk.testing.TestPipeline;
 import org.junit.AfterClass;
 import org.junit.Before;
 import org.junit.BeforeClass;
-import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.ExpectedException;
@@ -104,7 +103,6 @@ public class OpenSearchIOTest implements Serializable {
     openSearchIOTestCommon.testRead();
   }
 
-  @Ignore("The point in time reader still calls the Elasticsearch API")
   @Test
   public void testReadPIT() throws Exception {
     // need to create the index using the helper method (not create it at first insertion)
@@ -123,7 +121,6 @@ public class OpenSearchIOTest implements Serializable {
     openSearchIOTestCommon.testReadWithQueryString();
   }
 
-  @Ignore("The point in time reader still calls the Elasticsearch API")
   @Test
   public void testReadWithQueryStringAndPIT() throws Exception {
     // need to create the index using the helper method (not create it at first insertion)

@@ -726,12 +726,7 @@ public class OpenSearchIO {
     private static final long MAX_BATCH_SIZE = 10000L;
     private static final String SEARCH_AFTER_DEFAULT_SORT_PROPERTY = "@timestamp";
     private static final String SEARCH_AFTER_SORT_TEMPLATE =
-        "\"sort\" : {"
-            + " \"%s\" : {"
-            + "  \"order\" : \"asc\", "
-            + "  \"format\" : \"strict_date_optional_time_nanos\""
-            + " }"
-            + "}";
+        "\"sort\" : {" + " \"%s\" : {" + "  \"order\" : \"asc\"" + " }" + "}";
     private static final String SEARCH_AFTER_DEFAULT_SORT =
         String.format(SEARCH_AFTER_SORT_TEMPLATE, SEARCH_AFTER_DEFAULT_SORT_PROPERTY);
 
@@ -859,14 +854,14 @@ public class OpenSearchIO {
     }
 
     /**
-     * Configures the source to user Point In Time search iteration while reading data from
-     * OpenSearch. See <a
-     * href="https://www.elastic.co/guide/en/elasticsearch/reference/current/point-in-time-api.html">
-     * Point in time search</a>, using default settings. This iteration mode for searches does not
-     * have the same size constrains the Scroll API have (slice counts, batch size or how deep the
-     * iteration is). By default this iteration mode will use a {@code @timestamp} named property on
-     * the indexed documents to consistently retrieve the data when failures occur on an specific
-     * read work.
+     * Configures the source to use Point In Time search iteration while reading data from
+     * OpenSearch, using default settings. See <a
+     * href="https://docs.opensearch.org/latest/api-reference/search-apis/point-in-time-api/">Point
+     * in Time API</a>. It requires OpenSearch 2.4 or later. This iteration mode for searches does
+     * not have the same size constrains the Scroll API have (slice counts, batch size or how deep
+     * the iteration is). By default this iteration mode will use a {@code @timestamp} named
+     * property on the indexed documents to consistently retrieve the data when failures occur on an
+     * specific read work.
      *
      * @return a {@link PTransform} reading data from OpenSearch.
      */
@@ -1268,7 +1263,8 @@ public class OpenSearchIO {
     @Override
     protected Request createStartRequest() {
       String endPoint =
-          String.format("/%s/_pit", source.spec.getConnectionConfiguration().getIndex());
+          String.format(
+              "/%s/_search/point_in_time", source.spec.getConnectionConfiguration().getIndex());
       Map<String, String> params = new HashMap<>();
       params.put("keep_alive", source.spec.getScrollKeepalive());
       Request request = new Request("POST", endPoint);
@@ -1313,9 +1309,9 @@ public class OpenSearchIO {
 
     @Override
     protected Request createCloseRequest() {
-      String requestBody = String.format("{\"id\" : \"%s\"}", iteratorId);
+      String requestBody = String.format("{\"pit_id\" : [\"%s\"]}", iteratorId);
       HttpEntity entity = new NStringEntity(requestBody, ContentType.APPLICATION_JSON);
-      Request request = new Request("DELETE", "/_pit");
+      Request request = new Request("DELETE", "/_search/point_in_time");
       request.addParameters(Collections.emptyMap());
       request.setEntity(entity);
       return request;
@@ -1362,14 +1358,9 @@ public class OpenSearchIO {
       iteratorId = extractPITId(searchResult);
     }
 
+    // Both the create response and every search response carry the id as "pit_id".
     String extractPITId(JsonNode searchResult) {
-      String maybeId = searchResult.path("id").asText();
-      // check if this is the first request
-      if (maybeId != null && !maybeId.isEmpty()) {
-        return maybeId;
-      } else {
-        return searchResult.path("pit_id").asText();
-      }
+      return searchResult.path("pit_id").asText();
     }
   }
 
